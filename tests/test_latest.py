@@ -197,6 +197,36 @@ class LatestChecks(unittest.TestCase):
         self.assertEqual(success["gate"]["latest_url"], BASE+"323")
         self.assertEqual(instant(success["gate"]["valid_until"]), state.now()+timedelta(seconds=45))
 
+    def test_two_views_of_one_post_require_the_same_instant(self):
+        data = snapshot(95)
+        duplicate = dict(url=BASE.replace(ACCOUNT, ACCOUNT.upper()) + "321",
+                         at=snapshot(6)["items"][0]["at"])
+        data["items"].append(duplicate)
+        with self.assertRaisesRegex(GardenError, "同一发言时间不一致"):
+            self.reserve(data)
+        status = self.cli("pace", ACCOUNT)
+        self.assertIsNone(status["last_at"])
+        self.assertIsNone(status["pending"])
+        duplicate["at"] = data["items"][0]["at"].replace("+00:00", "Z")
+        self.assertEqual(self.reserve(data)["gate"]["latest_url"], BASE + "321")
+
+    def test_new_post_missing_from_replies_blocks_recheck_without_second_slot(self):
+        first = self.reserve(snapshot(120))
+        self.clock.return_value += timedelta(seconds=10)
+        visible = snapshot(130)
+        visible["items"].extend(snapshot(3, post="401")["items"])
+        with self.assertRaisesRegex(GardenError, "67 秒"):
+            self.retry_check(first["hold"], visible)
+        self.assertEqual(self.cli("pace", ACCOUNT)["retry_after"], 67)
+        self.clock.return_value += timedelta(seconds=67)
+        with self.assertRaisesRegex(GardenError, "比已知发言更旧"):
+            self.retry_check(first["hold"], snapshot(197))
+        updated = snapshot(70, post="401")
+        updated["items"].extend(snapshot(197)["items"])
+        gate = self.retry_check(first["hold"], updated)["gate"]
+        self.assertEqual(gate["latest_url"], BASE + "401")
+        self.assertEqual(state.get(self.db, self.job[0])["used"]["comments"], 1)
+
     def test_in_flight_discovery_waits_remaining_14s_and_keeps_one_slot(self):
         first = self.reserve(snapshot())
         sid, target, _ = self.job

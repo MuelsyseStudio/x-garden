@@ -2,13 +2,19 @@
 
 A review-first Agent Skill for X creators. Catch missed replies on your own threads, look at newly observed followers, revisit people you follow and remember a promise to follow up. Instructions and the review page are primarily in Simplified Chinese. An agent can draft in the language of the conversation.
 
-[Download v0.6.0](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.0/X-Garden-v0.6.0.zip) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
+[Download v0.6.1](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.1/X-Garden-v0.6.1.zip) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
 
 Extract the ZIP and place the `x-garden` folder in your project's `.agents/skills/` directory. Back up an existing installation first. Open `examples/garden-demo.html` locally to try the review page without signing in to X.
 
 For an explicitly approved comment before following someone, attach a [single original post](references/pace.md#新粉原帖) to the existing follower review using Computer Use. Both actions reserve the same account slot separately and share the original limits. Ordinary visits still require a followed author.
 
 [English-language discovery](references/english.md) can include authors you do not follow yet. Ask for original work on AI development or US equities research and get links and reasons to read each author. Replies, likes and follows require separate authorization for the current visit. Each action uses the shared account interval and a browser check.
+
+## Check Posts and Replies in 0.6.1
+
+A post can appear on Posts before it shows up on Replies. Computer Use now refreshes both tabs before reserving an action and again just before clicking. It takes the later timestamp and stops if either tab cannot be verified. For example, a post from 20 seconds ago leaves at least 50 seconds to wait at the default 70-second interval, even if your last reply was two minutes ago.
+
+When upgrading, reload the [browser helpers](references/browser-check.md) and pass `{posts: postsTab, replies: repliesTab}` in place of the single tab. CLI options and the database format are unchanged.
 
 ## More natural replies in 0.6.0
 
@@ -47,7 +53,7 @@ python -B scripts/garden.py monitor examples/monitor.json --page demo-view.html 
 
 The shared interval defaults to 70 seconds. To change it for one account, use `pace ACCOUNT --seconds 90` with a positive whole number of seconds. Use `pace ACCOUNT --reset` to restore 70 seconds. The setting persists and recalculates the remaining wait from the latest activity. Resolve any pending receipt first. Changing the interval never grants permission to post.
 
-Before each live action, the agent checks the account’s latest visible reply or post, including activity from a phone or another task. [Computer Use](references/browser-check.md) refreshes the Replies tab before reserving and again immediately before a click. A change stops the action. Keep the original reservation and recheck only if you know no click was attempted. The optional [API adapter](references/action.md) makes an additional timeline GET before reserving. Missing or expired evidence blocks the action. X may delay updates, and the skill cannot prevent independent clients from posting.
+Before each live action, the agent checks the account’s latest visible reply or post, including activity from a phone or another task. [Computer Use](references/browser-check.md) counts the same post only once across the two tabs. A change stops the action. Keep the original reservation and recheck only if you know no click was attempted. The optional [API adapter](references/action.md) makes an additional timeline GET before reserving. Missing or expired evidence blocks the action. X may delay updates, and the skill cannot prevent independent clients from posting.
 
 ## Core features
 
@@ -69,4 +75,4 @@ Store personal configuration, snapshots, exports and the local database outside 
 
 The optional [reader](references/reader.md) fetches a limited page using a user OAuth token from the environment. Only use it with permission to incur [API charges](https://docs.x.com/x-api/getting-started/pricing). Mentions and the home timeline are partial views. The [single-action adapter](references/action.md) supports one explicitly chosen target and reviewed action. No browser autoposting, bulk follows or autonomous engagement. Unknown outcomes hold a slot until reconciled. X limits [self-serve replies](https://docs.x.com/x-api/posts/manage-tweets/introduction) to explicit mentions or quotes of your posts. Observe the [automation rules](https://help.x.com/en/rules-and-policies/x-automation) and your host’s confirmation requirements.
 
-The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.6.0 · [MIT](LICENSE).
+The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.6.1 · [MIT](LICENSE).

@@ -2,7 +2,7 @@
 
 **从认识新朋友，到记得上次聊了什么。** X Garden 是给 X（Twitter）创作者用的 Agent Skill。查漏回、回访新粉、去朋友那里串门，再用官方数据复盘哪些对话值得继续。
 
-[下载 v0.6.0 安装包](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.0/X-Garden-v0.6.0.zip) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
+[下载 v0.6.1 安装包](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.1/X-Garden-v0.6.1.zip) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
 
 下载并解压，将 `x-garden` 文件夹放进项目的 `.agents/skills/`。在 Codex 里输入 `$x-garden` 即可调用。已有同名目录时先备份。只想看效果，直接在本地打开 `examples/garden-demo.html` 即可，演示无需登录 X。
 
@@ -11,6 +11,12 @@
 X Garden 把原文、上次聊的事、入选理由和回复草稿放在一起。导入的帖子只当作数据。脚本负责筛选和记录，由你正在使用的 Agent 读语境、写回复。不需要安装模型，也没有后台任务。
 
 ![虚构的串门清单与草稿审阅示例](examples/preview.png)
+
+## 0.6.1 发之前，把帖子和回复都看一眼
+
+刚发的主帖有时已经出现在「帖子」页，「回复」页还没显示。现在用浏览器回评、关注或点赞时，X Garden 会在占位前和点击前各刷新这两页。比如上一条回复是两分钟前，主帖是 20 秒前发的，按默认 70 秒间隔，至少还要等 50 秒再查。只要有一页无法核实，就暂停这次操作。
+
+从旧版升级时，请重新加载[双页检查](references/browser-check.md)，把原先的单页参数换成 `{posts: postsTab, replies: repliesTab}`。命令行参数和本地数据库格式保持不变。
 
 ## 0.6.0 回复说人话
 
@@ -54,9 +60,9 @@ python -B scripts/garden.py pace garden_demo --reset --demo
 
 ## 每次发送前的检查
 
-每次要发评论或关注时，助手都会核对本人最新回复。手机上回了一句，或另一个任务刚发完，都会从最新可见发言和本地回执中取更晚的时间。比如发现 56 秒前刚回复过，至少再等 14 秒，到时刷新复查。
+手机上回了一句，或另一个任务刚发完主帖，助手会从本人最新可见发言和本地回执中取更晚的时间。
 
-[Computer Use](references/browser-check.md) 在占位前和点击前各刷新一次，发现新发言立即停下，保留原占位。读取失败、账号不符或检查过期也会停下。[单项 API](references/action.md) 在预检后另读一次本人时间线。两种方式都可能受 X 显示延迟影响，无法拦截其他设备的点击。用旧命令交接时请按[限速说明](references/pace.md)接入 `--latest`。
+[Computer Use](references/browser-check.md) 复查时发现新发言会停下，保留原占位。两页最新发言相同只计一次。读取失败、账号不符或检查过期也会停下。[单项 API](references/action.md) 在预检后另读一次本人时间线。两种方式都可能受 X 显示延迟影响，无法拦截其他设备的点击。用旧命令交接时请按[限速说明](references/pace.md)接入 `--latest`。
 
 ## 其他常用功能
 
@@ -129,4 +135,4 @@ python -B scripts/metrics.py examples/metrics.json
 
 可选的浏览器离线测试使用本机已安装的 Node.js、Playwright、Chromium 和 Python。必要时将 `CHROME` 指向本机 Chromium 可执行文件，再运行 `node tests/test_browser.cjs`。测试使用虚构页面，检查两次刷新和 CLI 交接，不自动下载依赖。
 
-版本 0.6.0 · [MIT License](LICENSE)
+版本 0.6.1 · [MIT License](LICENSE)

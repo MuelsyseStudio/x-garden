@@ -1,12 +1,10 @@
-const {chromium}=require("playwright");
 const fs=require("node:fs"), path=require("node:path"), assert=require("node:assert/strict");
 const src=fs.readFileSync(path.join(__dirname,"../references/browser-check.md"),"utf8");
 const [helpers,action]=src.split("```js").slice(1).map(r=>r.split("```")[0]);
 const {readLatest,checkBeforeClick}=new Function(helpers+"\nreturn {readLatest,checkBeforeClick}")();
 const clickTest = new (Object.getPrototypeOf(async function(){}).constructor)(
-  "checkBeforeClick","repliesTab","account","session","id","gate","nodeRepl","oneButton",action);
+  "checkBeforeClick","gardenTabs","account","session","id","gate","nodeRepl","oneButton",action);
 const now=Date.now();
-Date.now=()=>now;
 const iso=delay=>new Date(now-delay*1000).toISOString();
 const row=(user,id,at,more="",pin=false)=>'<article role="article">'+
   (pin?'<div data-testid="socialContext">Pinned</div>':'')+
@@ -17,22 +15,27 @@ const foreign=row("friend","1010",iso(3));
 const older=row(owner,"102",iso(400),row(owner,"987",iso(1)));
 const recent=row(profile,"103",iso(80),'<div role="link">'+row(owner,"999",iso(2))+'</div>');
 const feed=pinned+foreign+recent+older;
-const location="https://x.com/"+profile+"/with_replies";
-let calls=0;
-(async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});
+const home="https://x.com/"+profile, location=home+"/with_replies";
+async function runChecks(browser){
+ const realClock=Date.now;
+ Date.now=()=>now;
+ let calls=0;
  try{
-  const page=await browser.newPage({offline:true});
+  const replies=await browser.newPage({offline:true}), posts=await browser.newPage({offline:true});
   const blocked=[];
-  await page.route("**/*",r=>{blocked.push(r.request().url()); return r.abort()});
-  function tab(opts={}){
+  for(const page of [posts,replies]){
+   await page.route("**/*",r=>{blocked.push(r.request().url()); return r.abort()});
+  }
+  function timeline(page,opts){
+   const label=page===posts?"Posts":"Replies", url=page===posts?home:location;
    let refreshed=false;
    return {
-    async url(){return refreshed ? opts.after || location : opts.route || location},
+    async url(){return refreshed ? opts.after || url : opts.route || url},
     async reload(){
      calls++;
      if(opts.fail)throw Error("reload failed");
-     const head='<a href="/'+(opts.name??profile)+'">Profile</a>';
+     const head='<a href="/'+(opts.name??profile)+'">Profile</a>'+
+       '<button role="tab" aria-selected="'+(opts.selected??true)+'">'+(opts.label??label)+'</button>';
      await page.setContent('<!doctype html><body>'+head+'<main>'+(opts.feed??feed)+'</main></body>');
      if(opts.shift)await page.evaluate(()=>{document.body.style.height="2400px"; document.documentElement.scrollTop=600;});
      if(opts.jump)Date.now=()=>now+17000;
@@ -47,30 +50,51 @@ let calls=0;
     }}
    }
   }
-  const obs=await readLatest(tab(),"@"+profile);
+  function tabs(replyOpts={},postOpts=replyOpts){
+   return {replies:timeline(replies,replyOpts),posts:timeline(posts,postOpts)};
+  }
+  const pair=tabs();
+  for(const invalid of [pair.replies,{posts:pair.posts},{replies:pair.replies},
+    {posts:{...pair.posts,id:"7"},replies:{...pair.replies,id:"7"}},
+    {...pair,posts:pair.replies},{posts:pair.replies,replies:pair.posts}]){
+   await assert.rejects(readLatest(invalid,owner));
+  }
+  assert.equal(calls,0);
+  const obs=await readLatest(tabs(),"@"+profile);
   assert.deepEqual(obs.items,[{url:"https://x.com/garden_demo/status/103",at:iso(80)}]);
   assert.equal(obs.account,owner);
   assert.ok(Date.parse(obs.checked_at)>=now);
-  assert.equal(calls,1);
+  assert.equal(calls,2);
+  const justPosted={feed:pinned+row(profile,'301',iso(12))};
+  const newest={url:home.toLowerCase()+"/status/301",at:iso(12)};
+  for(const view of [tabs({},justPosted),tabs(justPosted,{})]){
+   const both=await readLatest(view,owner);
+   assert.deepEqual(both.items,[newest,...obs.items]);
+  }
+  const conflict={feed:pinned+row(profile,'103',iso(81))};
+  await assert.rejects(readLatest(tabs({},conflict),owner),/时间不一致/);
+  const tie={feed:pinned+row(profile,'99',iso(80))};
+  assert.equal((await readLatest(tabs({},tie),owner)).items[0].url,home.toLowerCase()+"/status/99");
   const modern=(name,id)=>'<article><a href="/'+name+'">@'+name+'</a>'+
     '<a id="post-time" href="/'+name+'/status/'+id+'">1m</a></article>';
   const recentId=String((BigInt(now-81000)-1288834974657n)<<22n);
   const modernRow=modern(owner,recentId);
-  assert.equal((await readLatest(tab({feed:foreign+modernRow}),owner)).items[0].at, iso(81));
+  assert.equal((await readLatest(tabs({feed:foreign+modernRow}),owner)).items[0].at, iso(81));
   const wrapped='<div role="article">'+modernRow.replace('<article>', '<article role="none">')+'</div>';
-  assert.equal((await readLatest(tab({feed:foreign+wrapped}),owner)).items[0].at, iso(81));
+  assert.equal((await readLatest(tabs({feed:foreign+wrapped}),owner)).items[0].at, iso(81));
   for(const s of [modern(owner,'111'),modernRow.replace('post-time','post'),
     modernRow.replace('garden_demo/status','other/status'),modernRow.replace('>1m','>'),
     modernRow.replace('id="post-time"', 'style="display:none" id="post-time"'),
     modernRow.replace('</article>','<a id="extra-time" href="/garden_demo/status/'+recentId+'">now</a></article>')]){
-    await assert.rejects(readLatest(tab({feed:foreign+s}),owner));
+    await assert.rejects(readLatest(tabs({feed:foreign+s}),owner));
   }
-  const loose=await readLatest(tab({feed:foreign+recent.replace("User-Name","Layout")}),owner);
+  const loose=await readLatest(tabs({feed:foreign+recent.replace("User-Name","Layout")}),owner);
   assert.deepEqual(loose.items,obs.items);
-  const adjacent=await readLatest(tab({feed:foreign+recent.replace('Name</a><a','Name</a></div><div><a')}),owner);
+  const adjacent=await readLatest(tabs({feed:foreign+recent.replace('Name</a><a','Name</a></div><div><a')}),owner);
   assert.deepEqual(adjacent.items,obs.items);
   const bad=[
-    {route:"https://x.com/garden_demo"}, {route:location+".bad"}, {after:"https://x.com/home"},
+    {route:"https://x.com/other"}, {route:location+".bad"}, {after:"https://x.com/home"},
+    {selected:false},{label:"Media"},
     {name:"other"},{name:"external"}, {fail:true},{shift:true},
     {feed:foreign+pinned}, {feed:foreign+foreign}, {feed:""}, {feed:recent},
     {feed:recent+older.replace('datetime=', 'bad=')}, {feed:recent+older.replace('datetime=','x=')},
@@ -87,15 +111,18 @@ let calls=0;
     {feed:feed+'<button>显示 2 条帖子</button>'},
     {feed:feed+'<button>Show 3 posts</button>'}
   ];
-  for(const opts of bad) await assert.rejects(readLatest(tab(opts),owner),JSON.stringify(opts));
+  for(const opts of bad) {
+    await assert.rejects(readLatest(tabs(opts,{}),owner),JSON.stringify(opts));
+    await assert.rejects(readLatest(tabs({},opts),owner),JSON.stringify(opts));
+  }
   const clock=Date.now;
-  try {await assert.rejects(readLatest(tab({jump:true}),owner),/超时/)}
+  try {await assert.rejects(readLatest(tabs({},{jump:true}),owner),/超时/)}
   finally{Date.now=clock}
   let seq=0;
   const base=(changes={})=>({account:owner,session:"demo",id:"201",interval:70,
     valid_until:new Date(Date.now()+13000-(seq++)).toISOString(),latest_url:obs.items[0].url,
     latest_at:iso(80).replace('Z','+00:00'),ready_to_send:true,...changes});
-  const check=(gate,opts={})=>checkBeforeClick(tab(opts),owner,'demo','201',gate);
+  const check=(gate,opts={})=>checkBeforeClick(tabs(opts),owner,'demo','201',gate);
   const first=base();
   assert.equal((await check(first)).ready_to_send,true);
   assert.equal((await check(first)).ready_to_send,false);
@@ -116,7 +143,7 @@ let calls=0;
   assert.equal((await check(base({interval:45,latest_url:wait.latest.items[0].url,latest_at:iso(56)}),newFeed)).ready_to_send,true);
   assert.equal((await check(base(),{feed:foreign+row(owner,"104",iso(75))+older})).ready_to_send,false);
   let attempted=0,blockedLatest;
-  const click=(gate,opts)=>clickTest(checkBeforeClick,tab(opts),owner,"demo","201",gate,
+  const click=(gate,opts,postOpts)=>clickTest(checkBeforeClick,tabs(opts,postOpts),owner,"demo","201",gate,
     {write:latest=>{blockedLatest=latest}},{async click({timeout}){assert.equal(timeout,1000);attempted++}});
   const once=base({interval:75});
   await click(once);
@@ -124,10 +151,20 @@ let calls=0;
   await click(once);
   await click(base(),newFeed);
   assert.equal(blockedLatest.items[0].at,iso(56));
-  await assert.rejects(click(base(),{name:"other"}));
+  await click(base(),{},justPosted);
+  assert.deepEqual(blockedLatest.items,[newest,...obs.items]);
+  await click(base(),justPosted,{});
+  assert.deepEqual(blockedLatest.items,[newest,...obs.items]);
+  await assert.rejects(click(base(),{name:"other"},{}));
+  await assert.rejects(click(base(),{},{selected:false}));
+  await assert.rejects(click(base(),{},{fail:true}));
   assert.equal(attempted,1);
   assert.deepEqual(blocked,[]);
+  // The CLI checks freshness against real time, independent of the fixture clock.
+  Date.now=realClock;
   const {execFileSync}=require("node:child_process");
+  const firstPost={feed:pinned+row(profile,"304",iso(75))};
+  const before=await readLatest(tabs({},firstPost),owner);
   const raw=execFileSync("python",["-B","-c",`
 import tempfile,subprocess,json,sys
 from pathlib import Path
@@ -144,11 +181,17 @@ with tempfile.TemporaryDirectory() as temp:
     key=run('edit',sid,'201','--draft','Tell me more about this note.')['items'][0]['check']
     gate=run('reserve',sid,'201','--confirm',key,'--latest','-',data=json.load(sys.stdin))['gate']
     print(json.dumps(gate))
-`],{cwd:path.join(__dirname,'..'),input:JSON.stringify(await readLatest(tab(),owner)),env:{...process.env,PYTHONUTF8:"1"},encoding:'utf8'});
+`],{cwd:path.join(__dirname,'..'),input:JSON.stringify(before),env:{...process.env,PYTHONUTF8:"1"},encoding:'utf8'});
   const cliGate=JSON.parse(raw);
-  assert.equal((await checkBeforeClick(tab(),owner,cliGate.session,'201',cliGate)).ready_to_send,true);
-  assert.equal((await checkBeforeClick(tab(),owner,cliGate.session,'201',cliGate)).ready_to_send,false);
+  assert.equal(cliGate.latest_url,home.toLowerCase()+"/status/304");
+  assert.equal((await checkBeforeClick(tabs({},firstPost),owner,cliGate.session,'201',cliGate)).ready_to_send,true);
+  assert.equal((await checkBeforeClick(tabs({},firstPost),owner,cliGate.session,'201',cliGate)).ready_to_send,false);
   console.log("PASS, real garden.py reserve via stdin accepted simulated browser observation and yielded a single-use gate.");
-  console.log("PASS, isolated Chromium, "+calls+" synthetic refreshes, "+bad.length+" invalid pages and "+invalid.length+" invalid gates, no external request.");
- }finally{await browser.close()}
-})().catch(err=>{console.error(err);process.exitCode=1});
+  console.log("PASS, "+calls+" synthetic refreshes, "+bad.length+" invalid cases on each timeline and "+invalid.length+" invalid gates, no external request.");
+ }finally{Date.now=realClock;await browser.close()}
+}
+module.exports=runChecks;
+if(require.main===module){
+ require("playwright").chromium.launch({executablePath:process.env.CHROME,headless:true})
+   .then(runChecks).catch(err=>{console.error(err);process.exitCode=1});
+}

@@ -483,7 +483,7 @@ def recheck(db, sid, target, hold, latest):
         row = db.execute("""SELECT ts FROM actions WHERE owner=? AND sid=? AND kind=?
                             AND target=? AND state='reserved'""", (owner, *held)).fetchone()
         require(row and row[0] == item["reserved_at"], "原占位已变化，请核对实际结果")
-        require(observation[0] > instant(row[0]), "需在占位后重新刷新本人回复页")
+        require(observation[0] > instant(row[0]), "需在占位后重新刷新本人帖子和回复两页")
         current_target(db, r, item)
         at = now()
         gate = pace.consume(db, owner, observation, at, r["expires"], held=held,

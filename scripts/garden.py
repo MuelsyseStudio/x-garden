@@ -32,11 +32,11 @@ def read_latest(path):
         return None
     if path == "-":
         value = sys.stdin.read(65537)
-        require(len(value) <= 65536, "本人回复检查输入过长")
+        require(len(value) <= 65536, "本人发言检查输入过长")
         result = json.loads(value.lstrip("\ufeff"))
     else:
         result = load(path)
-    require(isinstance(result, dict), "请提供本人最新回复检查对象")
+    require(isinstance(result, dict), "请提供本人最新发言检查对象")
     return result
 
 
@@ -123,7 +123,7 @@ def parser():
         ("page", "导出一份独立审阅页"), ("import-edits", "合入审阅页下载的草稿"),
         ("turn", "在另一轮冷却期间轮候一次复查，不能替代 reserve"),
         ("reserve", "单次人工或工具交接前占位，不联网"), ("api", "经用户选定，一项官方 API 操作"),
-        ("recheck", "仅原占位者确认尚未点击时复查最新回复，不重复占位"),
+        ("recheck", "仅原占位者确认尚未点击时复查最新发言，不重复占位"),
         ("record", "核实回执或核实未执行"), ("close", "停止本轮，仍可核实回执"),
         ("purge", "移除一轮本地正文及草稿，保留去重 ID 和回执"),
     ]:
@@ -135,7 +135,7 @@ def parser():
             a.add_argument("target")
         if op in ("reserve", "recheck"):
             a.add_argument("--latest", required=op == "recheck",
-                           help="真实操作必填，本人回复检查 JSON 文件，- 表示标准输入")
+                           help="真实操作必填，本人帖子和回复检查 JSON 文件，- 表示标准输入")
         if op == "recheck":
             a.add_argument("--hold", required=True, help="原 reserve 返回的本地复查码")
         if op in ("reserve", "api"):

@@ -84,7 +84,7 @@ def status(db, owner, at, *, held=None, requester=None):
                               retry_after=math.ceil((instant(until) - at).total_seconds()),
                               reason=f"轮次 {sid} 在等候复查，最迟 {until} 重新查账号状态")
     if not pending and not result["retry_after"]:
-        result.update(ready=True, reason="本地间隔已满足，实际操作前仍须刷新本人回复并核对授权和额度")
+        result.update(ready=True, reason="本地间隔已满足，实际操作前仍须核对本人最新发言、授权和额度")
     return result
 
 
@@ -125,7 +125,7 @@ def _remember(db, owner, observed, url):
 
 def _fresh(checked, at):
     require(timedelta(0) <= at - checked < timedelta(seconds=CHECK_SECONDS),
-            f"本人回复检查超时或时钟异常，请重新刷新并在 {CHECK_SECONDS} 秒内交接")
+            f"本人发言检查超时或时钟异常，请重新刷新并在 {CHECK_SECONDS} 秒内交接")
 
 
 def observe(db, owner, latest):
@@ -133,18 +133,22 @@ def observe(db, owner, latest):
     import state
 
     require(isinstance(latest, dict) and set(latest) == {"account", "checked_at", "items"},
-            "真实操作前请刷新本人回复页，按 references/browser-check.md 读取后传 --latest 文件或 --latest -")
+            "请按 references/browser-check.md 刷新本人帖子和回复两页，传 --latest 文件或 --latest -")
     account = owner.split("/", 1)[1]
-    require(handle(latest["account"]) == account, "本人回复页账号与轮次不一致")
+    require(handle(latest["account"]) == account, "本人发言账号与轮次不一致")
     rows = latest["items"]
     require(isinstance(rows, list) and 1 <= len(rows) <= 100 and
             all(isinstance(i, dict) and set(i) == {"url", "at"} for i in rows),
-            "未读到可核实的本人发言，请重新加载本人回复页")
+            "未读到可核实的本人发言，请重新核对时间线")
     with state.transaction(db):
         at = state.now()
         checked = exact_time(latest["checked_at"])
         _fresh(checked, at)
-        stamp, url = max(_event(account, row["url"], row["at"], at) for row in rows)
+        events = {}
+        for row in rows:
+            stamp, url = _event(account, row["url"], row["at"], at)
+            require(events.setdefault(url, stamp) == stamp, "同一发言时间不一致，请重新核对时间线")
+        stamp, url = max((stamp, url) for url, stamp in events.items())
         _remember(db, owner, stamp, url)
     return checked, stamp, url
 
@@ -165,16 +169,16 @@ def consume(db, owner, observation, at, expires, *, held=None, prior_until=None,
     require(gate["ready"], gate["reason"])
     interval = gate["interval_seconds"]
     require(not gate["last_at"] or checked >= instant(gate["last_at"]) + timedelta(seconds=interval),
-            "本次读取始于冷却结束前，请重新刷新本人回复页")
+            "本次读取始于冷却结束前，请重新核对本人最新发言")
     known = db.execute("SELECT external_ts, external_url FROM account_pace WHERE owner=?", (owner,)).fetchone()
     require(known and (stamp >= instant(known[0]) or url == known[1]),
-            "本人回复页比已知发言更旧，可能未加载完成或有删帖，请核对直链并重新刷新")
+            "本次时间线比已知发言更旧，可能未加载完成或有删帖，请核对直链并重新刷新")
     until = min(checked + timedelta(seconds=HANDOFF_SECONDS), instant(expires))
     require(at < until, "轮次已到期，请勿发送")
     updated = db.execute("""INSERT INTO latest_checks(owner,used_at) VALUES(?,?)
                             ON CONFLICT(owner) DO UPDATE SET used_at=excluded.used_at
                             WHERE excluded.used_at>latest_checks.used_at""", (owner, checked.isoformat()))
-    require(updated.rowcount == 1, "本人回复检查已用过，请重新刷新")
+    require(updated.rowcount == 1, "本人发言检查已用过，请重新刷新")
     return dict(ready_to_send=True, account=owner.split("/", 1)[1], interval=interval,
                 latest_at=stamp.isoformat(), latest_url=url, valid_until=until.isoformat())
 
@@ -188,7 +192,7 @@ def add_cli(sub):
     group.add_argument("--reset", dest="seconds", action="store_const", const=DEFAULT_SECONDS,
                        help=f"恢复默认 {DEFAULT_SECONDS} 秒，保留最近发言和回执")
     group.add_argument("--url", help="其他入口已发出的本人帖子直链，须同时提供 --at")
-    group.add_argument("--latest", help="同步本人最新回复检查 JSON 文件，- 表示标准输入")
+    group.add_argument("--latest", help="同步本人最新发言检查 JSON 文件，- 表示标准输入")
     p.add_argument("--at", help="本人实际发言时间，ISO 格式，须带时区")
 
 
