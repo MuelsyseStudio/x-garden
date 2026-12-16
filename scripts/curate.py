@@ -86,11 +86,39 @@ FINANCE = re.compile(
     r"\b(?:stocks?|etfs?|btc|forex|web3|crypto|earnings|valuations?|investments?|backtests?|"
     r"DCF|FCF|WACC|10[- ]?[KQ]|free cash flow|cash flow statement|equity research)\b", re.I)
 END = re.compile(r"^(?:哈+|谢+你?|多谢|好的?|收到|ok|thanks?|[👍🙏😀😄😂]+)[哦啦啊呀！!。~～ .🙏👍]*$", re.I)
+RESOLVED = re.compile(
+    r"(?:(?:谢谢你?|多谢)[\s，,。！!]*(?:搞定了|解决了|已解决|能用了)"
+    r"|thanks[\s,.!]+(?:that worked|it works now|fixed it))[\s。.!！~～🙏👍]*", re.I)
 SPAM = re.compile(r"加[微薇]|进群|带单|包赚|稳赚|^互[关粉](?:吗|呀|一下)?[~!！?？ ]*$|^follow (?:me|back)\W*$", re.I)
 
 
 def is_risky(*parts):
     return bool(FINANCE.search(" ".join(parts)))
+
+
+def review_checks(row, mode):
+    checks = []
+    if mode == "replies":
+        if row["replied"] is None:
+            checks.append("本人是否已回尚未确认")
+        if not row["context"].strip():
+            checks.append("缺少主帖正文")
+        if (not row.get("parent_id") or (row["parent_id"] != row["root_id"]
+                and not (row.get("parent_author") and row.get("parent_text", "").strip()))):
+            checks.append("直接父楼待核")
+    if mode == "followers" and row["following"] is None:
+        checks.append("当前关注状态未确认")
+    if row["needs_review"] or is_risky(row["text"], row["context"], row.get("parent_text", "")):
+        checks.append("需要独立核验语境和材料")
+    return checks
+
+
+def is_closing(body, mode, row):
+    # A fix announcement can start a new thread. Only infer resolution in a complete reply.
+    if END.fullmatch(body):
+        return True
+    return (mode == "replies" and bool(RESOLVED.fullmatch(body))
+            and row["replied"] is False and not review_checks(row, mode))
 
 
 def normalize(snapshot):
@@ -283,7 +311,7 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
                 continue
         content = row["text"].strip()
         body = re.sub(r"^(?:@[A-Za-z0-9_]{1,15}\s+)+", "", content).strip()
-        if SPAM.search(body) or (mode != "followers" and (not body or END.fullmatch(body))):
+        if SPAM.search(body) or (mode != "followers" and (not body or is_closing(body, mode, row))):
             skip("收尾语、空白或广告")
             continue
         if match and not any(word.casefold() in content.casefold() for word in match):
@@ -305,7 +333,7 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
         profiles.add(profile)
         profile_for[author] = profile
         row["category"], score = classify(body, mode)
-        reasons, checks = [], []
+        reasons = []
         if score:
             reasons.append(row["category"])
         note = notes.get(uid, {})
@@ -325,18 +353,7 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
             reasons.append("共同话题 · " + "、".join(hits[:3]))
         if cfg["prefer_verified"] and row["verified"]:
             score += 1
-        if mode == "replies" and row["replied"] is None:
-            checks.append("本人是否已回尚未确认")
-        if mode == "followers" and row["following"] is None:
-            checks.append("当前关注状态未确认")
-        if mode == "replies":
-            if not row["context"].strip():
-                checks.append("缺少主帖正文")
-            if (not row.get("parent_id") or (row["parent_id"] != row["root_id"]
-                    and not (row.get("parent_author") and row.get("parent_text", "").strip()))):
-                checks.append("直接父楼待核")
-        if row["needs_review"] or is_risky(row["text"], row["context"], row.get("parent_text", "")):
-            checks.append("需要独立核验语境和材料")
+        checks = review_checks(row, mode)
         if checks:
             row["status"] = "review"
         fallback = {"replies": "本人主帖下的留言", "visits": "已关注朋友的新动态",

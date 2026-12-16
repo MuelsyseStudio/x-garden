@@ -7,8 +7,8 @@ import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from curate import (DISCOVERY, END, SPAM, eligible_discovery, eligible_follower_post, handle, instant, is_risky,
-                    normalize, number, require, string)
+from curate import (DISCOVERY, SPAM, eligible_discovery, eligible_follower_post, handle, instant,
+                    is_closing, is_risky, normalize, number, require, review_checks, string)
 
 LABEL = dict(profile="本人主帖和置顶", mentions="提及", recent="最新回复",
              nested="楼中楼", collapsed="折叠区", recheck="轮末补查")
@@ -192,12 +192,9 @@ def _merge(db, owner, target, records, answered, account):
     elif conflict:
         item["needs_review"] = True
         status = "conflict"
-    elif not body or END.fullmatch(body) or SPAM.search(body):
+    elif not body or is_closing(body, "replies", item) or SPAM.search(body):
         status = "ignored"
-    elif (item["needs_review"] or not item["context"].strip() or not item.get("parent_id")
-          or (item["parent_id"] != item["root_id"]
-              and not (item.get("parent_author") and item.get("parent_text", "").strip()))
-          or item["replied"] is None or is_risky(item["text"], item["context"], item.get("parent_text", ""))):
+    elif review_checks(item, "replies"):
         item["needs_review"] = True
         status = "review"
     else:

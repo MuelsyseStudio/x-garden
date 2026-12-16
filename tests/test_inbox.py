@@ -36,6 +36,51 @@ class InboxTests(unittest.TestCase):
     def read(self, account="garden_demo", demo=True):
         return inbox.run(self.db, Namespace(account=account, demo=demo))
 
+    def test_resolved_thanks_vs_new_questions_in_plan_and_pending(self):
+        rows = [
+            dict(self.row, id="501", text="@garden_demo 谢谢，搞定了！"),
+            dict(self.row, id="502", text="Thanks, that worked!"),
+            dict(self.row, id="503", text="谢谢，搞定了，但之前的记录找不到了"),
+            dict(self.row, id="504", text="Thanks, that worked. Can I restore the backup?"),
+            dict(self.row, id="505", text="谢谢，解决了吗？"),
+            dict(self.row, id="506", text="谢谢，已解决。", needs_review=True),
+            dict(self.row, id="507", text="谢谢，还没解决"),
+            dict(self.row, id="508", text="谢谢，搞定了", replied=None),
+            dict(self.row, id="509", text="早呀"),
+        ]
+        path = self.home / "input.json"
+        path.write_text(json.dumps(dict(self.one, items=rows)), encoding="utf-8")
+        result = garden.run(self.db, garden.parser().parse_args(["plan", str(path)]))
+        expected = {str(i) for i in range(503, 510)}
+        planned = {x["id"]: x["status"] for x in result["items"]}
+        self.assertEqual(set(planned), expected)
+        self.assertEqual({x["id"] for x in self.read()["pending"]}, expected)
+        for target in ("506", "508"):
+            self.assertEqual(planned[target], "review")
+
+    def test_resolved_reply_still_requires_context_and_review(self):
+        rows = [dict(self.row, id=str(i), text="谢谢，搞定了", **change)
+                for i, change in enumerate((dict(context=""), dict(parent_id=None),
+                                             dict(parent_id="510", parent_author="code_bun"),
+                                             dict(context="US stock earnings")), start=511)]
+        path = self.home / "review.json"
+        path.write_text(json.dumps(dict(self.one, items=rows)), encoding="utf-8")
+        result = garden.run(self.db, garden.parser().parse_args(["plan", str(path)]))
+        expected = {row["id"]: "review" for row in rows}
+        self.assertEqual({x["id"]: x["status"] for x in result["items"]}, expected)
+        self.assertEqual({x["id"]: x["status"] for x in self.read()["pending"]}, expected)
+
+    def test_old_tutorial_and_fix_announcement_are_not_filtered_as_closings(self):
+        visits = garden.load(ROOT / "examples" / "visits.json")
+        first = visits["items"][0]
+        visits["items"] = [dict(first, text="谢谢，搞定了！"),
+                           dict(first, id="888", created_at="2020-01-01T00:00:00Z",
+                                text="换电脑后如何还原笔记？")]
+        path = self.home / "visits.json"
+        path.write_text(json.dumps(visits), encoding="utf-8")
+        result = garden.run(self.db, garden.parser().parse_args(["plan", str(path)]))
+        self.assertEqual({x["id"] for x in result["items"]}, {first["id"], "888"})
+
     def test_legacy_and_mentions_never_claim_full_coverage(self):
         for part in (self.one, dict(self.one, source="mentions", complete=True)):
             result = self.prepare(part)

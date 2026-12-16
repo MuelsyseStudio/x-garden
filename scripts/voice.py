@@ -1,4 +1,4 @@
-"""Opt-in, local style examples. No learning from edits or receipts by default."""
+"""Keep opt-in style examples separate from the read-only recent reply comparison."""
 from __future__ import annotations
 
 import json
@@ -7,6 +7,7 @@ import secrets
 import unicodedata
 from pathlib import Path
 
+import journal
 from curate import require, string
 
 
@@ -21,11 +22,12 @@ def setup(db):
 
 
 def add_cli(sub):
-    p = sub.add_parser("voice", help="管理本人明确采纳的文风样本")
+    p = sub.add_parser("voice", help="对照近期回复，管理本人明确采纳的文风样本")
     ops = p.add_subparsers(dest="voice_op", required=True)
     for op, desc in (
         ("add", "收录本人提供并认可的样本"), ("adopt", "按轮次、目标和版本收录一条定稿"),
         ("find", "按场景和话题查找至多三条样本"), ("list", "列出本人全部样本"),
+        ("recent", "对照本账号最近至多五条已确认的评论摘录，不收录样本"),
         ("forget", "移除一条样本"),
     ):
         a = ops.add_parser(op, help=desc)
@@ -94,6 +96,8 @@ def run(db, args):
 
     owner = state.namespace(args.account, args.demo)
     op = args.voice_op
+    if op == "recent":
+        return journal.recent_replies(db, owner)
     if op == "list":
         return _lookup(db, owner)
     if op == "forget":

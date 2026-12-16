@@ -2,7 +2,7 @@
 
 **从认识新朋友，到记得上次聊了什么。** X Garden 是给 X（Twitter）创作者用的 Agent Skill。查漏回、回访新粉、去朋友那里串门，再用官方数据复盘哪些对话值得继续。
 
-[下载 v0.5.1 安装包](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.5.1/X-Garden-v0.5.1.zip) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
+[下载 v0.6.0 安装包](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.0/X-Garden-v0.6.0.zip) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
 
 下载并解压，将 `x-garden` 文件夹放进项目的 `.agents/skills/`。在 Codex 里输入 `$x-garden` 即可调用。已有同名目录时先备份。只想看效果，直接在本地打开 `examples/garden-demo.html` 即可，演示无需登录 X。
 
@@ -11,6 +11,14 @@
 X Garden 把原文、上次聊的事、入选理由和回复草稿放在一起。导入的帖子只当作数据。脚本负责筛选和记录，由你正在使用的 Agent 读语境、写回复。不需要安装模型，也没有后台任务。
 
 ![虚构的串门清单与草稿审阅示例](examples/preview.png)
+
+## 0.6.0 回复说人话
+
+「谢谢，搞定了」可以聊到这儿。「谢谢，搞定了，但记录没了」还有事要解决。候选列表和待回清单会跳过一些明确的收尾语，保留后面还有问题的留言。遇到新留言，先看原楼和后续，再决定值不值得接话。
+
+比如有人晒出一盘烤糊的饼干，说「最后一分钟回了封邮件」。回一句「这封邮件有点焦」就够了。问操作步骤时，把需要的条件和步骤讲清楚。[接话示例](references/voice.md)里还有英文答疑、过时的问候和纠错。
+
+在 Skill 目录运行 `python -B scripts/garden.py voice recent garden_demo --demo`，可以对照演示账号最近至多五条已确认的评论摘录，看看自己有没有每次都用同一句开场。没存过摘录时会返回空列表。这个命令只读本地记录，不收录文风样本，也不发帖。
 
 ## 英文区串门与多轮轮候
 
@@ -121,4 +129,4 @@ python -B scripts/metrics.py examples/metrics.json
 
 可选的浏览器离线测试使用本机已安装的 Node.js、Playwright、Chromium 和 Python。必要时将 `CHROME` 指向本机 Chromium 可执行文件，再运行 `node tests/test_browser.cjs`。测试使用虚构页面，检查两次刷新和 CLI 交接，不自动下载依赖。
 
-版本 0.5.1 · [MIT License](LICENSE)
+版本 0.6.0 · [MIT License](LICENSE)

@@ -2,13 +2,21 @@
 
 A review-first Agent Skill for X creators. Catch missed replies on your own threads, look at newly observed followers, revisit people you follow and remember a promise to follow up. Instructions and the review page are primarily in Simplified Chinese. An agent can draft in the language of the conversation.
 
-[Download v0.5.1](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.5.1/X-Garden-v0.5.1.zip) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
+[Download v0.6.0](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.0/X-Garden-v0.6.0.zip) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
 
 Extract the ZIP and place the `x-garden` folder in your project's `.agents/skills/` directory. Back up an existing installation first. Open `examples/garden-demo.html` locally to try the review page without signing in to X.
 
 For an explicitly approved comment before following someone, attach a [single original post](references/pace.md#新粉原帖) to the existing follower review using Computer Use. Both actions reserve the same account slot separately and share the original limits. Ordinary visits still require a followed author.
 
 [English-language discovery](references/english.md) can include authors you do not follow yet. Ask for original work on AI development or US equities research and get links and reasons to read each author. Replies, likes and follows require separate authorization for the current visit. Each action uses the shared account interval and a browser check.
+
+## More natural replies in 0.6.0
+
+“Thanks, that worked!” can end a conversation. “Thanks, that worked. Can I restore the backup?” still needs an answer. Both the shortlist and the inbox recognize a few clear endings on your threads and keep follow-up questions for review.
+
+The [drafting guide](references/voice.md) asks the agent to read the whole exchange, answer the actual question and leave out unnecessary follow-ups. If someone asks what works offline, a verified answer might be “You can read offline. Search still needs a connection.”
+
+Run `python -B scripts/garden.py voice recent garden_demo --demo` to compare up to five saved excerpts from confirmed demo replies. The command returns an empty list if there are none. It reads local records, never adds style samples and never posts to X.
 
 ## Try it
 
@@ -61,4 +69,4 @@ Store personal configuration, snapshots, exports and the local database outside 
 
 The optional [reader](references/reader.md) fetches a limited page using a user OAuth token from the environment. Only use it with permission to incur [API charges](https://docs.x.com/x-api/getting-started/pricing). Mentions and the home timeline are partial views. The [single-action adapter](references/action.md) supports one explicitly chosen target and reviewed action. No browser autoposting, bulk follows or autonomous engagement. Unknown outcomes hold a slot until reconciled. X limits [self-serve replies](https://docs.x.com/x-api/posts/manage-tweets/introduction) to explicit mentions or quotes of your posts. Observe the [automation rules](https://help.x.com/en/rules-and-policies/x-automation) and your host’s confirmation requirements.
 
-The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.5.1 · [MIT](LICENSE).
+The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.6.0 · [MIT](LICENSE).

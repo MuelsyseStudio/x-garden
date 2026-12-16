@@ -30,6 +30,44 @@ class VoiceTests(unittest.TestCase):
     def plan(self, mode="visits"):
         return self.cli("plan", str(ROOT / "examples" / (mode + ".json")))
 
+    def test_recent_requires_confirmation_and_respects_account_and_excerpt(self):
+        sid = self.cli("plan", str(ROOT / "examples/visits.json"), "--allow", "comment")["session"]
+        r = self.cli("edit", sid, "1001", "--draft", "可以试试 @paper_owl 的 https://example.org/notes")
+        self.assertEqual(self.voice("recent"), [])
+        self.cli("reserve", sid, "1001", "--confirm", state.find(state.preview(r), "1001")["check"])
+        self.assertEqual(self.voice("recent"), [])
+        self.cli("record", sid, "1001", "--url", "https://x.com/garden_demo/status/505")
+        changes = self.db.total_changes
+        self.assertEqual(self.voice("recent"), [{"mode": "visits", "excerpt": "可以试试 … 的 …"}])
+        self.assertEqual(self.voice("recent", demo=False), [])
+        self.assertEqual(self.voice("recent", account="another_garden"), [])
+        self.assertEqual(self.voice("list"), [])
+        self.assertEqual(self.db.total_changes, changes)
+
+    def test_recent_does_not_recover_withheld_text(self):
+        sid = self.cli("plan", str(ROOT / "examples/replies.json"), "--allow", "comment")["session"]
+        r = self.cli("edit", sid, "3011", "--draft", "这条不要存摘录。")
+        self.cli("reserve", sid, "3011", "--confirm", state.find(state.preview(r), "3011")["check"])
+        self.cli("record", sid, "3011", "--url", "https://x.com/garden_demo/status/507", "--no-excerpt")
+        self.assertEqual(self.voice("recent"), [])
+        self.assertTrue(state.find(state.get(self.db, sid), "3011")["draft"])
+
+    def test_recent_limits_after_filter_and_orders_by_confirmation(self):
+        owner = "demo/garden_demo"
+        for i in (5, 2, 3, 6, 1, 4, 7, 8, 9):
+            kind = "follow" if i == 7 else "comment"
+            ts = f"2026-01-01T00:00:0{i}+00:00"
+            key = (owner, kind, str(i), "201")
+            action = "reserved" if i == 8 else "done"
+            mode = "visits" if i % 2 else "replies"
+            self.db.execute("INSERT INTO actions VALUES(?,?,?,?,?,?,?,?,?)",
+                            (*key, "test", action, ts, f"https://x.com/garden_demo/status/{i}", ""))
+            self.db.execute("INSERT INTO episodes VALUES(?,?,?,?,?,?,?,?)",
+                            (*key, "paper_owl", mode, ts, str(i) if i != 9 else ""))
+        recent = self.voice("recent")
+        self.assertEqual([x["excerpt"] for x in recent], list("65432"))
+        self.assertEqual({x["mode"] for x in recent}, {"visits", "replies"})
+
     def test_requires_named_current_edit_and_preserves_draft(self):
         sid = self.plan()["session"]
         r = self.cli("edit", sid, "1001", "--draft", "上一稿")

@@ -94,6 +94,16 @@ def remember(db, owner, item, *, excerpt=True):
                 item["mode"], item["confirmed_at"], text))
 
 
+def recent_replies(db, owner):
+    """Only saved excerpts from confirmed comments. Never reconstruct a withheld draft."""
+    rows = db.execute("""SELECT e.mode, e.excerpt
+                         FROM episodes e JOIN actions a USING (owner,kind,target,uid)
+                         WHERE e.owner=? AND e.kind='comment' AND a.state='done'
+                               AND a.receipt<>'' AND e.excerpt<>''
+                         ORDER BY e.ts DESC, e.rowid DESC LIMIT 5""", (owner,))
+    return [dict(row) for row in rows]
+
+
 def history(db, owner, uid=None, limit=20):
     """Read actual evidence. Keep handle-only evidence separate from numeric identities."""
     require(type(limit) is int and 1 <= limit <= 500, "一次查看 1 到 500 条记录")
