@@ -1,0 +1,21 @@
+{
+  "account":"garden_demo","demo":true,"mode":"visits","as_of":"2026-12-15T08:00:00+08:00",
+  "items":[
+    {"id":"1001","user_id":"201","author":"paper_owl","following":true,"verified":true,
+      "text":"把上周那个导出工具开源了！现在能一键把读书笔记打包成 Markdown。想请大家帮我想想，还漏了什么边界情况？",
+      "context":"作者说第一版只支持纯文本。已有读者提到图片丢失。"},
+    {"id":"1002","user_id":"202","author":"dawn_pixel","following":true,"verified":false,
+      "text":"给阳台的薄荷装了自动浇水器。半夜猫一脚踩上去，系统以为天亮了。",
+      "context":"朋友晒了自己做的光照传感器。"},
+    {"id":"1003","user_id":"203","author":"code_bun","following":true,"verified":true,
+      "text":"这个 AI 助手到底有没有帮我省时间？写代码快了，来回改需求的时间好像更长了。",
+      "context":"这次作者只统计了第一稿生成时间。"},
+    {"id":"1004","user_id":"204","author":"novel_lane","following":true,
+      "text":"写作第 30 天。把每天的目标从一千字改成一句话，反而没再断过。"},
+    {"id":"1005","user_id":"205","author":"coast_echo","following":true,
+      "text":"今天用胶片拍了海边最后一班车，等冲洗出来再分享。"},
+    {"id":"1006","user_id":"206","author":"maple_grid","following":true,
+      "text":"新版本的性能测试图出来了，有人能帮忙看看吗？","context":"缺少原始测试文件。","needs_review":true},
+    {"id":"1007","user_id":"207","author":"outside_feed","following":false,"text":"一条不属于已关注范围的推荐内容。"}
+  ]
+}

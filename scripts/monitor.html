@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>X Garden · 互动复盘</title>
+<style>
+:root{--ink:#142f2a;--dim:#536c64;--paper:#f4f6f2;--green:#006b50;--faint:#e2eee7;--line:#d9e4dc;--amber:#9c4e07}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#103e34;color:#f9fff9}main,.head{max-width:1240px;margin:auto;padding:0 34px}
+.head{padding-top:26px;padding-bottom:29px}.brand,.title,.bar,nav,.controls,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.brand{letter-spacing:1.3px;font-weight:700}.brand small{margin-left:auto;font-weight:400;letter-spacing:0;color:#c4e1d7}.title{justify-content:space-between;align-items:end;margin-top:22px}.title a{color:#caffb8}h1,h2,h3,p{margin:0}h1{font:700 34px/1.3 "Microsoft YaHei",sans-serif;letter-spacing:1px}.sub{font-size:14px;color:#c4e1d7;margin-top:7px}
+nav{gap:28px;margin:0 0 24px;border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto}
+button,select,input{font:inherit;color:var(--ink);background:white;cursor:pointer;border:1px solid #b8cec1;border-radius:7px;padding:7px 12px;max-width:100%}input{cursor:text}nav button{background:none;border:0;border-bottom:3px solid transparent;white-space:nowrap;border-radius:0;padding:19px 0 14px;color:var(--dim)}
+nav button[aria-selected=true]{color:var(--green);font-weight:bold;border-color:var(--green)}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #559bff}
+a{color:#086549;text-decoration:underline;text-underline-offset:3px}article,.tile{background:white;border-radius:14px;border:1px solid var(--line);min-width:0}
+article{padding:21px 23px;margin-bottom:18px}h2{font-size:19px;letter-spacing:.25px;margin-bottom:5px}h3{font-size:16px;margin:18px 0 9px}
+p,small,.label{color:var(--dim);font-size:13px}p{line-height:1.75}.note{padding:12px 16px;background:#fff4df;border:1px solid #f3dfbc;color:#814412;border-radius:9px;margin-bottom:16px;font-size:14px}.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px}.tile{padding:17px 20px}
+.big{font-size:32px;font-weight:650;line-height:1.4;letter-spacing:-.7px;color:#075b46}.tile:first-child{background:#def2df;border-color:#c3e3cf}.bar{justify-content:space-between}.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#e2f1e8;color:var(--green);display:inline-block}.badge.warm{color:var(--amber);background:#fff2da}.scroll{overflow:auto;margin:12px -3px 4px;padding:0 3px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{padding:11px 12px;border-bottom:1px solid #e7ede8;text-align:right}th{font-size:12px;font-weight:600;background:#f2f6f3;color:var(--dim)}th:first-child,td:first-child{text-align:left}tr:hover td{background:#f3faf4}tbody tr:last-child td{border:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.meter{height:11px;background:#e7efe9;border-radius:5px;overflow:hidden}.meter i{height:100%;background:#288361;display:block;border-radius:5px}.meter.alt i{background:#98b9df}
+.pair{margin:20px 0 8px;display:grid;grid-template-columns:116px 1fr 46px;align-items:center;gap:7px 11px;font-size:13px}.pair strong{grid-row:span 2;overflow-wrap:anywhere}.pair span{text-align:right}.legend{color:var(--dim);font-size:13px;margin:8px 0}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:#288361;margin-right:4px}.blue{background:#98b9df}.controls{margin:14px 0;gap:8px}.controls>*{font-size:14px}.controls small{margin-left:auto}.empty{padding:19px 0;color:var(--dim)}
+.rel{display:grid;grid-template-columns:1fr minmax(25px,1fr) 115px minmax(25px,1fr) 1fr;gap:9px;align-items:center;margin:12px 0;font-size:13px}.rel .meter:first-of-type i{margin-left:auto}.rel b{text-align:center}.rel a{text-decoration:none;text-align:left}.muted{color:var(--dim)}
+.pager{display:flex;gap:14px;justify-content:flex-end;align-items:center;font-size:13px;margin-top:9px}.pager button:disabled{opacity:.42;cursor:default}.bad{color:var(--amber)}footer{color:var(--dim);font-size:12px;margin:24px 0 40px}
+@media(max-width:850px){main,.head{padding-left:16px;padding-right:16px}.two{display:block}.tiles{grid-template-columns:1fr 1fr;gap:9px}.tile{padding:13px}article{padding:16px}.big{font-size:26px}h1{font-size:27px}nav{gap:17px}.brand small{margin-left:0}.rel{grid-template-columns:1fr 42px 84px 42px 1fr;gap:4px;font-size:11px}.rel a{overflow-wrap:anywhere}.rel .badge{font-size:10px;padding:2px 5px}}
+@media print{[hidden]{display:block}nav,.controls,.pager{display:none}header{background:white;color:#142f2a}.sub,.brand small{color:var(--dim)}article{break-inside:avoid}.scroll{overflow:visible}th,td{font-size:9px;padding:5px}a{text-decoration:none}}
+@media(max-width:510px){.brand{gap:6px;font-size:13px}.brand small{margin-left:auto;font-size:11px}h1{font-size:clamp(18px,5.5vw,25px);letter-spacing:0;overflow-wrap:anywhere}.head{padding-top:18px;padding-bottom:18px}.sub{font-size:12px}.title{margin-top:15px;gap:6px}.title a{font-size:12px}nav{gap:0;justify-content:space-between;margin-bottom:16px}nav button{font-size:clamp(10px,3.3vw,14px);padding:13px 0 10px}.tile small{font-size:12px}.pair{grid-template-columns:90px 1fr 39px;gap:6px}.rel{grid-template-columns:minmax(65px,1fr) 32px 72px 32px minmax(55px,1fr)}.rel>*{overflow-wrap:anywhere}.scroll table{font-size:13px}td,th{padding:10px 8px}th:first-child,td:first-child{position:sticky;left:0;background:#f2f6f3}.controls small{margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><g fill="#c6f3a3"><path d="M16 21Q1 22 3 8Q16 7 16 21M17 16Q14 1 30 3Q29 17 17 16"/><path d="M15 15H18V29H15Z"/></g></svg>X GARDEN <small id="when"></small></div><div class="title"><div><h1 id="title"></h1><div class="sub" id="sub"></div></div><a href="https://x.com/i/account_analytics" target="_blank" rel="noreferrer">X 官方后台 ↗</a></div></div></header>
+<main>
+<nav aria-label="报告页面"><button aria-selected="true">互动复盘</button><button>账号日报</button><button>回执追踪</button><button>串门与关系</button><button>同行与预警</button></nav>
+<section id="home"></section><section id="daily" hidden></section>
+<section id="detail" hidden><article><h2>逐条回执</h2><p>点击作者名打开本人回复。按实际时间核对，未匹配的数据留空。窗口读数只用符合取样时间的后台曝光。</p>
+<div class="controls"><select id="scope" aria-label="回执范围"></select><select id="mode" aria-label="互动类别"></select><select id="sort" aria-label="排序"><option value="impressions">曝光从高到低</option><option value="attributed_follows">关注从高到低</option><option value="profile_visits">访问从高到低</option><option value="published">最新发布优先</option></select><input type="search" id="q" placeholder="查用户名或 ID" aria-label="查用户名或 ID"><small id="count"></small></div><div id="rows"></div><div class="pager"><button id="prev">上一页</button><span id="pos"></span><button id="next">下一页</button></div></article><div id="schedule"></div></section>
+<section id="friends" hidden></section><section id="peers" hidden></section>
+<footer>仅本地查看 · 数据来自导入快照，打开此页不会请求 X 或执行互动。时间统一显示为 UTC，日期沿用官方报表。对外分享前请移除私人记录。</footer></main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),d=JSON.parse($('data').textContent),c=d.coverage;
+const esc=x=>String(x??'—').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[y]));
+const n=(x,u='')=>x==null?'—':Number(x).toLocaleString('zh-CN',{maximumFractionDigits:2})+u;
+const date=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
+const tag=(s,w=false)=>'<span class="badge'+(w?' warm':'')+'">'+esc(s)+'</span>';
+const go=(who,id,t)=>d.demo?esc(t):'<a rel="noreferrer" target="_blank" href="https://x.com/'+encodeURIComponent(who)+(id?'/status/'+encodeURIComponent(id):'')+'">'+esc(t)+'</a>';
+const table=(cols,rows)=>rows.length?'<div class="scroll"><table><thead><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+(x??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">暂无可核对记录</div>';
+const card=(title,desc,body)=>'<article><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p>'+body+'</article>';
+const tiles=rows=>'<div class="tiles">'+rows.map(([title,num,note])=>'<div class="tile"><div class="label">'+esc(title)+'</div><div class="big">'+esc(num)+'</div><small>'+esc(note)+'</small></div>').join('')+'</div>';
+const bar=(k,m,alt=false)=>'<div class="meter'+(alt?' alt':'')+'"><i style="width:'+Math.min(100,100*(k||0)/Math.max(m,1))+'%"></i></div>';
+const names={visits:'好友串门',replies:'本人楼下回评',follower_posts:'新粉回访',discover_posts:'英文区发现',reply:'全部回复',original:'主帖',unknown:'未分类'};
+const label=x=>Object.hasOwn(names,x)?names[x]:x;
+const totals=(rows,who='类别')=>table([who,'条数','曝光','中位数','获回复','点赞','主页访问','新增关注','每千曝光关注','零曝光'],rows.map(r=>[esc(label(r.label)),...[r.n,r.impressions,r.median,r.replies,r.likes,r.profile_visits,r.attributed_follows,r.per_1k,r.zeros].map(v=>n(v))]));
+const focus=d.focus_labels.length>0,s=focus?d.focus:null, groups=focus?d.focus_rounds:d.modes;
+const cap=Math.max(1,...groups.flatMap(x=>[x.impressions,x.public_views]));
+$('when').textContent=(d.demo?'虚构演示 · ':'')+'截至 '+date(d.as_of)+' UTC';
+$('title').textContent='@'+d.account+' 的互动复盘';
+$('sub').textContent='本期内容 '+c.content+' 条 · '+c.matched+' 条已匹配回执 · '+c.unmatched_receipts+' 条回执未匹配 · '+c.reply_unknown+' 条回复缺少任务分类'+(c.unclassified?' · '+c.unclassified+' 条内容类型待核':'');
+$('home').innerHTML=(s?tiles([['重点轮次',n(s.n)+' 条','覆盖 '+groups.length+' 轮互动'],['官方曝光',n(s.impressions),'曝光中位数 '+n(s.median)],['公开浏览',n(s.public_views),'已复核 '+s.public_n+' 条，作者回应 '+n(s.author_returns)+' 条'],['记录的新增关注',n(s.attributed_follows),'主页访问 '+n(s.profile_visits)+' 次']]):tiles(d.modes.slice(0,4).map(r=>[label(r.label),n(r.n)+' 条','官方曝光 '+n(r.impressions)])))+
+(c.zero_with_public?'<div class="note">'+c.zero_with_public+' 条回执在后台显示零曝光，公开页能看到浏览。两组数据按各自的观察时间展示，不相加、不互相替换。</div>':'')+
+'<div class="two">'+card(focus?'重点轮次的两种读数':'按任务看曝光','横条显示总量，条数和观察时长会影响对比。','<div class="legend"><span><i class="dot"></i>官方曝光</span><span><i class="dot blue"></i>已核公开浏览</span></div>'+groups.map(g=>'<div class="pair"><strong>'+esc(label(g.label))+'<br><small>'+n(g.n)+' 条</small></strong>'+bar(g.impressions,cap)+'<span>'+n(g.impressions)+'</span>'+bar(g.public_views,cap,true)+'<span>'+n(g.public_views)+'</span></div>').join(''))+
+card('互动后发生了什么','区分收到了几次回复，以及对方是否亲自接话。',table(['方式','条数','后台回复','作者回应 / 已查','新增关注'],(focus?d.focus_modes:d.modes).map(r=>[esc(label(r.label)),n(r.n),n(r.replies),r.public_n?n(r.author_returns)+' / '+n(r.public_n):'—',n(r.attributed_follows)]))+'<p>后台回复包括所有人。作者回应只统计公开页面能确认是对方接话的回执。横线表示缺少读数。</p>')+'</div>'+
+(groups.some(g=>g.repeated_public_n)?card('同一条回复，过一阵再看','仅纳入公开页有两次读数的回执。前后两次的帖龄各不相同，增量不能当成固定时段的增长率。',table([focus?'轮次':'方式','复测条数','最早浏览','最新浏览','增加浏览'],groups.filter(g=>g.repeated_public_n).map(g=>[esc(label(g.label)),n(g.repeated_public_n),n(g.early_views),n(g.later_views),n(g.later_views-g.early_views)]))):'')+
+(focus?card('重点轮次明细','本表是当前累计快照。版本间的差异不能单独解释为升级效果。',totals(groups,'轮次')):'')+
+card('全部已匹配的互动','按本人实际回执归类。每千曝光关注仅计算同条曝光大于零并有新增关注字段的样本。',totals(d.modes))+
+card('按轮次对照','同一轮可包含回评和串门，跨表不要重复相加。',totals(d.rounds,'轮次'));
+const daily=d.daily.slice().reverse(),aud=d.audience.at(-1);
+$('daily').innerHTML=(aud?tiles([['粉丝总数',n(aud.followers),date(aud.at)+' UTC'],['认证粉丝',n(aud.verified),'取自概览页面'],['认证粉丝占比',n(aud.verified_pct,'%'),'按同一时间点计算'],['概览天数',n(daily.length),'含未结束的平台日']]):'')+card('账号日报','使用 X 概览的日期。标为进行中的日期尚未结束，历史数据也可能回填。',table(['平台日','曝光','互动','互动率','主页访问','新关注','取关','净增','每千曝光关注','主页转化率'],daily.map(r=>[esc(r.day)+(r.partial?' '+tag('进行中',true):''),n(r.impressions),n(r.engagements),n(r.engagement_pct,'%'),n(r.profile_visits),n(r.new_follows),n(r.unfollows),n(r.net_follows),n(r.per_1k),n(r.follows_per_visit_pct,'%')]))+'<p>只有取得从主页访问到关注的同源证据，才显示主页转化率。全账号的新增关注也可能来自其他入口。</p>')+
+card('内容表现','内容 CSV 基于单条发布记录，与概览的统计范围、日期和刷新时间可能有差异。',totals(d.types))+
+card('曝光较高的内容','按累计曝光排序，点击 ID 打开原文。',table(['本人内容','类型','日期','曝光','互动','主页访问','新增关注'],d.content.slice(0,16).map(v=>[go(d.account,v.id,v.id),esc(label(v.kind)),esc(v.day),n(v.impressions),n(v.engagements),n(v.profile_visits),n(v.attributed_follows)])));
+
+const options=(id,items)=>items.forEach(([k,v])=>$(id).add(new Option(v,k)));
+const sessions=Array.from(new Set(d.receipts.map(x=>x.session)));
+options('scope',[...(focus?[['focus','重点轮次']]:[]),['all','全部回执'],['linked','已匹配'],['missing','本次未匹配'],['diff','零曝光有浏览'],...sessions.map((v,i)=>['s'+i,v])]);
+options('mode',[['','全部互动方式'],...Array.from(new Set(d.receipts.map(x=>x.mode))).map(k=>[k,label(k)])]);
+const status={observed:'已取样',upcoming:'未到',due:'待取样',missed:'错过'};
+const hours=['1','24','72'];
+let page=0;
+function draw(){
+  const which=$('scope').value,mode=$('mode').value,sort=$('sort').value,query=$('q').value.trim().toLowerCase().replace(/^@/,'');
+  const rows=d.receipts.filter(r=>(which==='all'||which==='focus'&&r.focus||which==='linked'&&r.matched||which==='missing'&&!r.matched||which==='diff'&&r.discrepancy||which[0]==='s'&&r.session===sessions[+which.slice(1)])&&(!mode||r.mode===mode)&&(!query||[r.author,r.id,r.target].some(a=>a&&a.toLowerCase().includes(query))));
+  const score=r=>sort==='published'?Date.parse(r.published):r.matched?r[sort]??-1:-2;
+  rows.sort((a,b)=>score(b)-score(a));
+  const last=Math.max(Math.ceil(rows.length/15)-1,0);
+  page=Math.max(0,Math.min(page,last));
+  $('count').textContent=rows.length+' 条';
+  $('prev').disabled=page===0;$('next').disabled=page>=last;
+  $('pos').textContent=(page+1)+' / '+(last+1);
+  $('rows').innerHTML=table(['交流对象 · 轮次','方式','曝光','早期浏览','最新浏览','原作者回应','获回复','访问','关注','1h','24h','72h','发出时间 UTC'],rows.slice(page*15,page*15+15).map(r=>{
+    const p=r.public;
+    const metric=k=>r.matched?n(r[k]):'—';
+    return [go(d.account,r.id,r.author?'@'+r.author:r.id)+'<br><small>'+esc(r.session)+'</small>',esc(label(r.mode)),!r.matched?tag('未匹配',true):r.discrepancy?tag('0',true):metric('impressions'),n(r.earlier_public?.views),n(p?.views),r.confirmed_response?go(r.author,r.confirmed_response,'已确认 ↗'):p?'未见':'—',...['replies','profile_visits','attributed_follows'].map(metric),...hours.map(h=>{
+      const w=r.windows[h];return w.sample?n(w.sample.impressions):'<small>'+esc(status[w.status])+'</small>';
+    }),date(r.published)];
+  }));
+}
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
+for(const id of ['scope','sort','mode','q'])$(id).oninput=()=>{page=0;draw()};
+draw();
+$('schedule').innerHTML=card('观察窗口','截至报告时间，覆盖全部历史回执。目标时间后分别保留 5、30、60 分钟用于取样。',table(['帖龄','已取得','待取样','尚未到期','已错过'],hours.map(h=>[h+' 小时',...['observed','due','upcoming','missed'].map(k=>n(d.window_counts[h][k]||0))])))+
+(d.window_groups.length?card('同帖龄比较','只有在有效窗口内实际取得的快照才进入本表。',totals(d.window_groups.map(r=>({...r,label:label(r.mode)+' · '+r.hours+'h'})))):'')+
+card('最近的 12 个待观察窗口','按取样起点排序，时间为 UTC。后续需导入新的官方数据。',table(['回执','帖龄','开始','截止'],d.pending.slice(0,12).map(r=>[go(d.account,r.id,r.id),n(r.hours,'h'),date(r.due),date(r.until)])));
+const rels=d.relationships, states={regular:'跨日双向',both:'当日双向',out:'仅我发出',in:'仅收到'};
+const capRel=rels.reduce((m,r)=>Math.max(m,r.sent,r.received),1);
+$('friends').innerHTML=card('好友串门榜','仅已关注朋友的串门回执，按单条曝光中位数排序。同一人样本少时只作参考。',table(['朋友','串门次数','曝光中位数','总曝光','获回复','作者回应 / 已查','主页访问','新增关注'],d.visits.map(r=>[go(r.label,null,'@'+r.label),n(r.n),n(r.median),n(r.impressions),n(r.replies),r.public_n?n(r.author_returns)+' / '+n(r.public_n):'—',n(r.profile_visits),n(r.attributed_follows)])))+
+card('互动关系','按有证据的收发次数排序。跨日双向表示双方均有发言且往来跨至少两个 UTC 日。灰线为零。',tiles(Object.entries(states).map(([k,v])=>[v,n(rels.filter(r=>r.state===k).length)+' 人',k==='regular'?'可持续跟进':k==='both'?'当天有来有往':'仅按已知证据']))+
+'<div class="controls"><select id="kind" aria-label="往来类型"></select><input id="who" type="search" placeholder="筛选用户名" aria-label="筛选用户名"><small id="rc"></small></div><div id="graph"></div>');
+options('kind',[['','全部关系'],...Object.entries(states),['quiet',d.settings.quiet_days+' 天未联系']]);
+function graph(){
+  const f=$('kind').value,q=$('who').value.trim().toLowerCase().replace(/^@/,'');
+  const rs=rels.filter(r=>(!f||f===r.state||f==='quiet'&&r.quiet)&&r.author.includes(q));
+  $('rc').textContent=rs.length+' 人';
+  $('graph').innerHTML=rs.map(r=>'<div class="rel">'+go(r.author,null,'@'+r.author)+bar(r.sent,capRel)+'<b>发 '+n(r.sent)+' · 收 '+n(r.received)+'</b>'+bar(r.received,capRel,true)+'<span>'+tag(states[r.state])+' '+(r.quiet?tag(r.days_since+' 天未联系',true):'<small>'+n(r.days)+' 天有往来</small>')+'</span></div>').join('')||'<p>暂无符合条件的记录</p>';
+}
+$('kind').oninput=graph;$('who').oninput=graph;graph();
+const flags={alert:'达到阈值',below:'低于阈值',revised:'计数回落',stale:'采样过旧',peer:'非已关注',baseline:'等待复测'};
+$('peers').innerHTML=card('好友热帖预警','按最近两次有效采样的增量换算每小时浏览。只提示已关注作者，每小时至少 '+n(d.settings.views_per_hour)+' 次，采样间隔至少 '+d.settings.min_minutes+' 分钟。间隔或数据年龄超过 '+d.settings.fresh_minutes+' 分钟时停止告警。',table(['作者原帖','状态','累计浏览','新增浏览','间隔分钟','每小时浏览','最近观测 UTC'],d.watch.map(r=>[go(r.author,r.id,'@'+r.author+' ↗'),tag(flags[r.status],r.status==='alert'),n(r.views),n(r.delta),n(r.minutes),n(r.hourly),date(r.at)])))+
+card('同行变化','每个 UTC 日取最后一次观测。缺少连续两天的样本时不推算日增。发帖和曝光来自相同统计范围的独立采集。',table(['同行','日期','粉丝数','较上次','日增','发帖数','曝光'],d.peers.map(r=>[go(r.author,null,'@'+r.author),esc(r.day),n(r.followers),n(r.change),n(r.daily_change),n(r.posts),n(r.impressions)])))+
+'<p>本地快照按次分析。未采集同行主页或原帖时保留空白，不自动回访、发布或通知。</p>';
+const buttons=[...document.querySelectorAll('nav button')],sections=[...document.querySelectorAll('main>section')];
+buttons.forEach((b,i)=>b.onclick=()=>buttons.forEach((v,j)=>{v.setAttribute('aria-selected',String(i===j));sections[j].hidden=i!==j}));
+</script>
+</body>
+</html>

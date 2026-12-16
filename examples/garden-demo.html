@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>X Garden · 本地审阅</title>
+<style>
+:root {
+  --ink:#163f32; --leaf:#146046; --sage:#536d60; --lime:#daf28c;
+  --paper:#f2f6ee; --line:#dce6dc; --muted:#eef4ee; --violet:#dfd6fd;
+  font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--paper);
+}
+* {box-sizing:border-box}
+body,h1,h2,p {margin:0}
+body {min-width:290px; overflow-wrap:anywhere}
+[hidden] {display:none!important}
+svg {vertical-align:middle; flex:none}
+.ico {width:18px; height:18px; stroke:currentColor; stroke-width:1.7; fill:none;
+  stroke-linecap:round; stroke-linejoin:round}
+button,select,textarea {font:inherit; color:inherit}
+button,select,a {cursor:pointer; touch-action:manipulation}
+button,select {background:transparent; border:0; border-radius:9px; font-size:14px; padding:8px 12px}
+button,a,.inline,.line {display:inline-flex; align-items:center; gap:7px}
+button {justify-content:center; line-height:1.5; font-weight:600}
+button:disabled {cursor:default; opacity:.43}
+button:hover:enabled,select:hover:enabled {background:#e9f1e8}
+:focus-visible {outline:3px solid #6379d2; outline-offset:3px}
+a {color:var(--leaf); text-underline-offset:4px; font-size:14px}
+.line {display:flex; justify-content:space-between; gap:12px}
+.wrap {width:min(1112px,92%); margin:auto}
+header {background:#fff; border-bottom:1px solid var(--line)}
+header .wrap {min-height:72px}
+.brand {gap:9px; font:bold 27px/1 Georgia,"Times New Roman",serif; letter-spacing:-1px; white-space:nowrap}
+.brand svg {width:32px; height:34px}
+.who {gap:15px; flex-wrap:wrap}
+.who #account {color:var(--sage); font-size:14px; border-left:1px solid var(--line); padding-left:16px}
+.pill {font-size:12px; font-weight:600; white-space:nowrap; border-radius:6px; padding:3px 8px;
+  background:#e7f2db; color:#365426}
+#demo {background:var(--violet); color:#4c3b7a}
+.primary {padding:10px 16px; background:var(--ink); color:#fff}
+.primary:hover:enabled {background:#22583f}
+.primary:disabled {background:#e4ebe3; color:#50665b; opacity:1}
+#count {font-variant-numeric:tabular-nums}
+.heading {position:relative; padding:30px 0 24px; isolation:isolate; overflow:hidden}
+h1 {font-weight:700; letter-spacing:.02em; font-size:clamp(28px,3vw,36px); line-height:1.3}
+.stats {display:flex; flex-wrap:wrap; gap:4px 23px; color:var(--sage); margin-top:12px;
+  font-size:14px; font-variant-numeric:tabular-nums; max-width:72%}
+.stats b {font-size:16px; color:var(--ink); margin-left:4px}
+.stats .rules {display:flex; gap:inherit; flex-wrap:wrap}
+#pace {display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 14px; margin-top:7px;
+  max-width:72%; font-size:13px; color:var(--sage); font-variant-numeric:tabular-nums}
+#pace .ico {width:16px; height:16px; margin-right:5px}
+#pace strong {color:var(--leaf); text-wrap:balance}
+#pace.waiting strong {color:#8b570d}
+.garden {width:min(32%,355px); position:absolute; bottom:0; right:7px; z-index:-1}
+details {font-size:14px; border-radius:10px; background:#fff0cc; color:#795318;
+  padding:10px 16px; margin-bottom:14px}
+details.checked {background:#e2eedc; color:var(--leaf)}
+summary {cursor:pointer; font-weight:600; text-wrap:balance}
+summary span {display:inline-block; margin-right:14px}
+#coverage p {margin-top:6px; font-weight:600}
+ul {margin:5px 0; padding-left:20px}
+.workspace {display:grid; grid-template-columns:minmax(260px,30%) minmax(0,1fr);
+  background:white; border:1px solid #d1decf; border-radius:20px; overflow:hidden;
+  box-shadow:0 5px 15px #365a4010}
+aside {min-width:0; background:#fcfdfa; border-right:1px solid var(--line)}
+.toolbar {padding:13px 16px 12px 23px; border-bottom:1px solid var(--line); gap:5px}
+.toolbar label {font-weight:600}
+select {font-weight:500; font-size:14px; max-width:100%; min-width:0}
+#filter {color:var(--leaf); padding:8px 4px}
+#mobileList {display:none}
+#list {overflow-y:auto; max-height:clamp(390px,60vh,820px); padding:7px}
+.entry {position:relative; display:flex; align-items:flex-start; gap:11px; width:100%; text-align:left;
+  padding:16px 14px; font-weight:400; border-radius:12px}
+.entry:not([aria-current]):not(:last-child)::after {content:""; height:1px; background:var(--line);
+  position:absolute; bottom:0; left:60px; right:12px}
+.entry[aria-current],.entry[aria-current]:enabled:hover {background:#e0efdc}
+.entry:focus-visible {outline-offset:-2px}
+.entryText {flex:1; min-width:0}
+.entryText>span:last-child {color:var(--sage); font-size:13px; margin-top:4px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.entry .line {gap:5px}
+.entry b {white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15px}
+.entry small {white-space:nowrap; font-size:12px; color:var(--leaf)}
+.entry .edited {color:#674f96}
+.avatar {display:inline-grid; place-items:center; background:#ddedac; color:#345834; flex:none;
+  border-radius:50%; font:600 17px Georgia,serif; width:35px; height:35px; margin-top:2px}
+.a1 {background:var(--violet); color:#534377}
+.a2 {background:#ffe0ac; color:#83551b}
+.a3 {background:#caebee; color:#265c67}
+.a4 {background:#fbd8da; color:#80434c}
+.empty {padding:68px 18px; text-align:center; color:var(--sage)}
+#detail {padding:26px clamp(22px,3.4vw,40px) 20px; min-width:0; display:flex; flex-direction:column; gap:18px}
+.person {gap:12px; min-width:0}
+.person .avatar {width:47px; height:47px; font-size:22px}
+h2 {font-size:19px; line-height:1.4; font-weight:650}
+#blue {color:#247bcc; margin-left:4px}
+#meta {font-size:13px; color:var(--sage); display:flex; align-items:center; gap:5px 9px; flex-wrap:wrap; margin-top:2px}
+#category {background:#edf0fc; color:#505c87; white-space:normal}
+#source {flex-wrap:wrap}
+#links {flex-wrap:wrap; gap:14px}
+#links a {white-space:nowrap}
+.text {white-space:pre-wrap; unicode-bidi:plaintext}
+.turn {position:relative; padding:0 0 13px 22px; color:var(--sage); font-size:14px}
+.turn::before {content:""; position:absolute; left:5px; top:11px; bottom:-11px; border-left:2px solid #d2e3d1}
+.turn::after,.reply #target::before {content:""; position:absolute; top:6px; left:0; width:8px; height:8px;
+  border:2px solid #99b598; background:white; border-radius:50%}
+.speaker {display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap; font-size:13px; font-weight:600; margin-bottom:3px}
+.speaker a {font-size:13px; font-weight:400}
+.reply #target {position:relative; padding-left:22px}
+.reply #target::before {background:var(--leaf); border-color:var(--leaf)}
+#post {font-size:18px; line-height:1.74}
+#context {color:var(--sage); font-size:14px; border-left:3px solid #c2d8bf; padding-left:13px; margin-top:10px}
+.notes {padding:14px 16px; background:#f1f6ed; border-radius:11px; font-size:14px}
+.note {display:flex; align-items:baseline; gap:13px}
+.note+.note {margin-top:7px}
+.note strong {white-space:nowrap; font-size:13px; color:#335b42}
+.note strong svg {margin-right:5px}
+#identity {font-size:13px; color:#855815; padding-top:8px; margin-bottom:8px;
+  border-top:1px solid #dce6d9}
+.note[hidden]+#identity {border:0; padding-top:0; margin-top:0}
+.composer {margin-top:2px}
+.composer label {font-weight:650; font-size:16px}
+.composer button {font-size:13px; color:var(--leaf); padding:5px 9px}
+textarea {display:block; width:100%; resize:vertical; border:1px solid #c1d3c2; border-radius:11px;
+  background:#fff; min-height:110px; max-height:42vh; field-sizing:content;
+  font-size:16px; line-height:1.65; padding:12px 15px; margin-top:8px}
+textarea:focus {border-color:var(--leaf); outline:2px solid #d1e6ce; outline-offset:0}
+textarea[readonly] {color:#536157; background:#f6f7f5}
+textarea::placeholder {color:#748578}
+#note {font-size:13px; color:var(--sage)}
+#controls {margin-top:auto; padding-top:17px; border-top:1px solid var(--line); flex-wrap:wrap}
+#skipGroup {border:1px solid #d6e2d6; border-radius:10px; gap:0}
+#skipScope {border-radius:9px 0 0 9px}
+#skipScope:not([hidden])+#skip {border-radius:0 9px 9px 0; border-left:1px solid #d6e2d6}
+#next {background:var(--lime)}
+#next:hover:enabled {background:#c5e961}
+#position {font-size:13px; color:var(--sage); font-variant-numeric:tabular-nums}
+.status-review,.status-reserved,.entry .status-review,.entry .status-reserved {color:#8b570d}
+.status-skipped,.entry .status-skipped {color:#60695f}
+#state.status-review,#state.status-reserved {background:#fff0cb}
+#state.status-skipped {background:#ebefea}
+footer {padding:15px 3px 28px; color:var(--sage); font-size:13px}
+footer .line {align-items:flex-start; flex-wrap:wrap; gap:6px}
+#message {display:block; margin-bottom:6px; color:var(--leaf); font-weight:600}
+@media(max-width:930px){
+  .wrap {width:95%}
+  .garden {width:27%; right:0}
+  .stats {gap:2px 15px}
+  #detail {padding:22px; gap:14px}
+  .entry {padding:14px 10px}
+}
+@media(min-width:741px) and (max-width:840px){
+  #controls {gap:6px}
+  #controls button,#skipScope {padding:9px 8px; font-size:13px}
+  #pagination .ico {display:none}
+}
+@media(max-width:740px){
+  .wrap {width:calc(100% - 28px)}
+  header .wrap {min-height:67px; padding:11px 0; gap:8px}
+  .brand {font-size:23px; gap:5px}
+  .brand svg {width:25px; height:27px}
+  .who {gap:5px 8px}
+  .who #account {border:0; padding:0; order:3; width:100%; font-size:13px}
+  .primary {font-size:13px; padding:10px; white-space:nowrap; gap:4px}
+  .heading {padding:22px 0 17px}
+  .garden {width:min(40%,176px); top:0; right:-8px}
+  .stats {max-width:100%; margin-top:18px; font-size:13px}
+  .stats b {font-size:14px}
+  #pace {max-width:100%; gap:2px 10px}
+  .workspace {display:block; border-radius:15px}
+  aside {border:0; border-bottom:1px solid var(--line); background:#f9fcf6}
+  .toolbar {padding:9px 11px; border:0}
+  #list,.toolbar label {display:none}
+  #mobileList {display:block; flex:1; font-weight:600}
+  #filter {max-width:45%}
+  #detail {padding:18px; gap:15px}
+  #post {font-size:16px}
+  .note {display:block}
+  .note strong {display:block; margin-bottom:3px}
+  .note+.note {margin-top:10px}
+  .notes {padding:12px}
+  #links {gap:12px}
+  #controls {gap:6px}
+  #controls button,#skipScope {padding:10px 9px; font-size:13px}
+  #controls #pagination {gap:4px}
+}
+@media(max-width:520px){
+  #controls {display:grid; grid-template-columns:1fr auto; gap:12px}
+  #skipGroup {grid-column:1/-1}
+  #skipScope {flex:1}
+  #skip {min-width:35%}
+  #skipScope[hidden]+#skip {width:100%}
+}
+@media(max-width:420px){
+  #controls button .ico {display:none}
+  #demo {font-size:11px; padding:3px 5px}
+  .primary .ico {display:none}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21v-5c-7 1-9-4-9-8 6 0 9 3 9 8v-5c0-6 4-8 10-8-1 6-3 9-10 9"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path d="M3 5v5h5M4 9a9 9 0 1 1 0 7m8-9v6l3 2"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="exchange" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+  <symbol id="skipIcon" viewBox="0 0 24 24"><path d="M5 6l10 6-10 6zM19 6v12"/></symbol>
+</svg>
+<header>
+  <div class="wrap line">
+    <div class="inline who">
+      <span class="inline brand">
+        <svg viewBox="0 0 34 36" aria-hidden="true">
+          <path fill="#195840" d="M15 21C5 21 1 14 1 6c8 0 15 3 16 12C15 7 26 1 33 2c0 11-4 17-14 18v11h-4Z"/>
+          <path fill="#95c93e" d="M3 26q14-9 28 0v6H3Z"/>
+        </svg>X Garden
+      </span>
+      <span id="account"></span>
+      <span class="pill" id="demo" hidden>演示</span>
+    </div>
+    <button class="primary" id="download" disabled><svg class="ico"><use href="#down"/></svg>导出修改 <span id="count">0</span></button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div class="inline"><h1 id="title">本地审阅</h1><span class="pill" id="sessionState" hidden></span></div>
+    <div class="stats" id="stats"></div>
+    <div id="pace" hidden>
+      <strong><svg class="ico" aria-hidden="true"><use href="#clock"/></svg><span id="paceState"></span></strong>
+      <span id="paceTime" hidden></span>
+      <span>发送前还要刷新本人回复页</span>
+    </div>
+    <svg class="garden" viewBox="0 0 368 130" role="img" aria-label="菜园里的小仓鼠正在读信">
+      <g stroke="#224930" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+        <circle fill="#f7d773" cx="270" cy="53" r="34" stroke="none"/>
+        <path fill="#cce39e" stroke="none" d="M0 130Q47 54 136 104T258 97Q332 71 364 130"/>
+        <g fill="#659751">
+          <path d="M71 131C59 120 36 114 38 95q24-2 33 36c-3-26 3-44 15-53q14 25-15 53Z"/>
+          <path d="M282 132c-3-37 6-55 28-63q9 27-28 63Z"/>
+          <path d="M304 133c2-24 22-42 42-42q-3 34-42 42Z" fill="#9bc25b"/>
+          <path fill="none" d="M50 106l19 23m231-44q-11 13-17 35m23 8 27-26"/>
+          <path d="M94 132c8-17 8-34 4-69" fill="none"/>
+          <path d="M99 107c13 0 26-10 27-22q-21 0-27 22Z" fill="#b4d76d"/>
+        </g>
+        <path d="M83 55c-1-14 14-15 17-5 11-12 24 4 11 11 11 9-2 23-11 10-5 12-22 4-14-7-12 5-17-12-3-9Z" fill="#d4bff8"/>
+        <circle cx="97" cy="61" r="6" fill="#ffe471"/>
+        <g fill="#fbf4db">
+          <path fill="#ffcc8c" d="M139 79c-10-17 1-32 15-31s17 10 18 10l38-1c11-19 37-6 30 15 16 21 8 38 2 43q4 11 3 24H128q1-13 7-20c-13-11-12-30 4-40Z"/>
+          <path stroke="none" d="M132 94q0-15 18-17c15-1 16-17 34-17s20 19 38 18q27 3 19 33l-6 18h-96Z"/>
+          <path stroke="none" fill="#f29d79" d="M146 69q-7-15 8-13 6 0 7 5zm74-7q14-17 14 5Z"/>
+          <path fill="#173e2a" d="M179 83q5-3 10 0l-5 4Z"/>
+          <path fill="none" d="M184 87q-4 6-7 1m7-1q4 6 7 1"/>
+          <g fill="#184129"><ellipse cx="163" cy="81" rx="2.5" ry="3.5"/><ellipse cx="207" cy="81" rx="2.5" ry="3.5"/></g>
+          <g fill="#f2a38a" stroke="none"><ellipse cx="151" cy="91" rx="9" ry="5"/><ellipse cx="218" cy="91" rx="9" ry="5"/></g>
+          <path fill="#9dce60" d="M188 55c-1-19-17-24-32-22 7 18 19 23 32 22-1-14 9-29 31-30-2 12-9 26-31 30Z"/>
+          <path d="M186 55l-15-14m18 12 17-18" fill="none"/>
+          <g transform="rotate(-6 184 110)">
+            <rect x="151" y="98" width="70" height="44" rx="3" fill="#fffdf3"/>
+            <path fill="#fff8df" d="M152 99l34 23 34-23Z"/>
+            <circle fill="#ef855b" cx="186" cy="122" r="6"/>
+          </g>
+          <path d="M143 122c-9-12 9-22 16-11q3 7-10 8m77-4c8-12-8-21-15-12q-4 8 9 10"/>
+        </g>
+        <path fill="#f8835f" d="M262 106c-21-12-31 12-15 31h34c13-16 4-42-19-31Z"/>
+        <path fill="#9fcf64" d="M261 106l-9-8 8 2 3-7 2 8 11-3-8 8 5 5-10-2-7 4Z"/>
+        <path fill="none" d="M117 36l3 8m-7-3 11-3m120-21 2 9m-6-4 10-2M42 69l2 7m-5-2 8-4"/>
+      </g>
+    </svg>
+  </div>
+  <details id="warnings" hidden>
+    <summary id="warningTitle"></summary>
+    <div id="coverage"></div>
+    <ul id="warningList" hidden></ul>
+  </details>
+  <div class="workspace">
+    <aside>
+      <div class="line toolbar">
+        <label for="filter">本轮清单</label>
+        <select id="mobileList" aria-label="选择对象"></select>
+        <select id="filter" aria-label="按状态筛选"></select>
+      </div>
+      <nav id="list" aria-label="审阅对象"></nav>
+    </aside>
+    <p class="empty" id="empty" hidden></p>
+    <section id="detail" aria-labelledby="author" hidden>
+      <div class="line" id="source">
+        <div class="inline person">
+          <span id="initial" aria-hidden="true"></span>
+          <div>
+            <h2><span id="author"></span><svg id="blue" width="17" height="17" viewBox="0 0 20 20" role="img" aria-label="已认证">
+              <circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M5 10l4 4 6-8" fill="none" stroke="white" stroke-width="2"/>
+            </svg></h2>
+            <div id="meta"><span id="relation"></span><span class="pill" id="category" hidden></span><span id="state"></span></div>
+          </div>
+        </div>
+        <div id="links" class="inline"></div>
+      </div>
+      <div id="conversation">
+        <div id="thread"></div>
+        <div id="target"><span class="speaker" id="replyTo" hidden></span><p class="text" id="post"></p></div>
+        <p class="text" id="context"></p>
+      </div>
+      <div class="notes" id="notes">
+        <div class="note"><strong><svg class="ico"><use href="#leaf"/></svg>入选理由</strong><span class="text" id="reason"></span></div>
+        <p class="note" id="identity" hidden>按账号名临时匹配，尚未核实用户 ID。引用过往对话前，请确认是同一人。</p>
+        <div class="note"><strong><svg class="ico"><use href="#exchange"/></svg>互动记录</strong><span id="relationship"></span></div>
+        <div class="note"><strong><svg class="ico"><use href="#history"/></svg>交流笔记</strong><span class="text" id="memory"></span></div>
+      </div>
+      <div class="composer" id="composer">
+        <div class="line">
+          <label for="draft">回复草稿</label>
+          <button id="copy"><svg class="ico"><use href="#copyIcon"/></svg><span id="copyLabel" aria-live="polite">复制草稿</span></button>
+        </div>
+        <textarea id="draft" placeholder="写下想回复的内容…" dir="auto" rows="3" maxlength="25000"></textarea>
+      </div>
+      <p id="note"></p>
+      <div class="line" id="controls">
+        <div class="inline" id="skipGroup">
+          <select id="skipScope" aria-label="选择跳过范围">
+            <option value="round">仅本轮</option>
+            <option value="snooze">这条暂缓 7 天</option>
+            <option value="dismiss">这条不再推荐</option>
+          </select>
+          <button id="skip"><svg class="ico"><use href="#skipIcon"/></svg><span id="skipLabel">跳过</span></button>
+        </div>
+        <span id="position" aria-live="polite"></span>
+        <div class="inline" id="pagination">
+          <button id="prev"><svg class="ico" style="transform:rotate(180deg)"><use href="#right"/></svg>上一条</button>
+          <button id="next">下一条<svg class="ico"><use href="#right"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <output id="message" aria-live="polite"></output>
+    <div class="line"><span id="footerNote">本页为离线快照。导出 JSON 后交给 X Garden 导入，页面不会发布或关注。</span><span id="session"></span></div>
+  </footer>
+</main>
+<noscript>请在浏览器里启用 JavaScript，打开这份本地审阅页。</noscript>
+<script id="snapshot" type="application/json">{"session":"demo","account":"garden_demo","mode":"mixed","demo":true,"auto_memory":true,"as_of":"2026-12-15T08:00:00+08:00","status":"active","started":"2026-12-15T00:00:00+00:00","expires":"2026-12-15T00:30:00+00:00","version":3,"enabled":[],"limits":{"comments":3,"follows":0,"profiles":20,"per_person":1,"minutes":30},"sources":[{"mode":"visits","as_of":"2026-12-15T08:00:00+08:00","selected":6},{"mode":"replies","as_of":"2026-12-15T00:15:00+00:00","selected":2,"coverage":{"status":"partial","gaps":["主帖 3010 · 折叠区还有 2 项未展开"],"checked":["本人主帖和置顶","提及","最新回复","楼中楼","折叠区","轮末补查"],"checks":[{"source":"profile","root_id":"","as_of":"2026-12-15T00:15:00+00:00","complete":true,"remaining":0,"roots":["3010"],"pinned_id":"3010"},{"source":"mentions","root_id":"","as_of":"2026-12-15T00:15:00+00:00","complete":true,"remaining":0},{"source":"recent","root_id":"3010","as_of":"2026-12-15T00:15:00+00:00","complete":true,"remaining":0},{"source":"nested","root_id":"3010","as_of":"2026-12-15T00:15:00+00:00","complete":true,"remaining":0},{"source":"collapsed","root_id":"3010","as_of":"2026-12-15T00:15:00+00:00","complete":false,"remaining":2},{"source":"recheck","root_id":"","as_of":"2026-12-15T00:15:00+00:00","complete":true,"remaining":0}],"unexpanded":2,"pending_sources":[{"source":"collapsed","root_id":"3010","as_of":"2026-12-15T00:15:00+00:00","complete":false,"remaining":2}],"duplicates":1,"conflicts":[]}}],"draft_limit":null,"used":{"comments":0,"follows":0,"profiles":6},"items":[{"id":"1001","user_id":"201","author":"paper_owl","text":"把上周那个导出工具开源了！现在能一键把读书笔记打包成 Markdown。想请大家帮我想想，还漏了什么边界情况？","identity":"id","mode":"visits","context":"作者说第一版只支持纯文本。已有读者提到图片丢失。","kind":"comment","url":"https://x.com/paper_owl/status/1001","receipt":"","draft":"上周答应帮你挑个难题，想到一个了 🦉 两本书都有一章叫「序」，导出时会互相覆盖吗？","memory":"待兑现 · 想一个容易漏掉的导出场景。\n这次想先测纯文本笔记。\n2026-12-06 · 回评 · 我来想个容易漏的场景。","status":"ready","verified":true,"following":true,"follower":null,"replied":null,"needs_review":null,"opt_out":null,"category":"提问","relationship":{"incoming":1,"outgoing":1,"days":8,"cadence_days":7,"both_recent":true,"bonus":2.66,"sent_week":0,"sent_today":false},"reason":"提问 · 曾答应给下文，核对进展 · 近 90 天有来有往 · 已隔至少 7 天，可以回访 · 共同话题 · 开源","authorized":false},{"id":"1003","user_id":"203","author":"code_bun","text":"这个 AI 助手到底有没有帮我省时间？写代码快了，来回改需求的时间好像更长了。","identity":"id","mode":"visits","context":"这次作者只统计了第一稿生成时间。","kind":"comment","url":"https://x.com/code_bun/status/1003","receipt":"","draft":"有个简单的记法，把计时终点从「第一稿生成」挪到「第一次验收通过」。中间花在改需求上的时间就算进去了。","memory":"","status":"ready","verified":true,"following":true,"follower":null,"replied":null,"needs_review":null,"opt_out":null,"category":"提问","reason":"提问 · 共同话题 · AI","authorized":false},{"id":"1004","user_id":"204","author":"novel_lane","text":"写作第 30 天。把每天的目标从一千字改成一句话，反而没再断过。","identity":"id","mode":"visits","context":"","kind":"comment","url":"https://x.com/novel_lane/status/1004","receipt":"","draft":"一句话的门槛刚好够低。你这 30 天里，有没有哪句写着写着就长成了一篇？","memory":"","status":"ready","verified":null,"following":true,"follower":null,"replied":null,"needs_review":null,"opt_out":null,"category":"近况","reason":"共同话题 · 写作","authorized":false},{"id":"1002","user_id":"202","author":"dawn_pixel","text":"给阳台的薄荷装了自动浇水器。半夜猫一脚踩上去，系统以为天亮了。","identity":"id","mode":"visits","context":"朋友晒了自己做的光照传感器。","kind":"comment","url":"https://x.com/dawn_pixel/status/1002","receipt":"","draft":"薄荷还没学会看天，猫已经学会改时区了 🐈","memory":"","status":"ready","verified":false,"following":true,"follower":null,"replied":null,"needs_review":null,"opt_out":null,"category":"近况","reason":"已关注朋友的新动态","authorized":false},{"id":"1005","user_id":"205","author":"coast_echo","text":"今天用胶片拍了海边最后一班车，等冲洗出来再分享。","identity":"id","mode":"visits","context":"","kind":"comment","url":"https://x.com/coast_echo/status/1005","receipt":"","draft":"","memory":"","status":"skipped","verified":null,"following":true,"follower":null,"replied":null,"needs_review":null,"opt_out":null,"category":"近况","reason":"已关注朋友的新动态","authorized":false,"snooze_days":7,"snoozed_until":"2026-12-22T00:00:00+00:00"},{"id":"1006","user_id":"206","author":"maple_grid","text":"新版本的性能测试图出来了，有人能帮忙看看吗？","identity":"id","mode":"visits","context":"缺少原始测试文件。","kind":"comment","url":"https://x.com/maple_grid/status/1006","receipt":"","draft":"","memory":"","status":"review","verified":null,"following":true,"follower":null,"replied":null,"needs_review":true,"opt_out":null,"category":"提问","reason":"需要独立核验语境和材料 · 提问","authorized":false},{"id":"3011","user_id":"203","author":"code_bun","text":"@garden_demo 文件名里有空格的时候会报错吗？","identity":"id","mode":"replies","context":"主帖介绍自制的笔记整理工具。","kind":"comment","url":"https://x.com/code_bun/status/3011","receipt":"","draft":"","memory":"","status":"ready","verified":null,"following":null,"follower":null,"replied":false,"needs_review":false,"opt_out":false,"root_author":"garden_demo","root_id":"3010","parent_id":"3010","parent_author":"garden_demo","category":"使用反馈","reason":"使用反馈","relationship":{"incoming":1,"outgoing":0,"days":null,"cadence_days":7,"both_recent":false,"bonus":0,"sent_week":0,"sent_today":false},"authorized":false},{"id":"3015","user_id":"@novel_lane","author":"novel_lane","text":"Windows 下怎么用？","identity":"handle","mode":"replies","context":"主帖介绍自制的笔记整理工具。","kind":"comment","url":"https://x.com/novel_lane/status/3015","receipt":"","draft":"","memory":"","status":"review","verified":null,"following":null,"follower":null,"replied":null,"needs_review":true,"opt_out":false,"root_author":"garden_demo","root_id":"3010","parent_id":"3011","parent_author":"code_bun","parent_text":"文件名里有空格的时候会报错吗？","category":"提问","reason":"本人是否已回尚未确认 · 需要独立核验语境和材料 · 提问","authorized":false}],"warnings":["主帖 3010 · 折叠区还有 2 项未展开","部分作者只有 @用户名，暂存的同名往来可能属于他人。交接前请核对原楼与主页。"],"filtered":{"未确认是已关注朋友":1,"非本人主帖或已回":1,"同一留言重复":1},"pace":{"ready":true,"interval_seconds":70,"retry_after":0,"next_time":null,"clock_behind":false,"latest_required":false,"pending":false}}</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const data = JSON.parse($('snapshot').textContent);
+const active = data.status !== 'closed';
+const names = {visits:'好友串门', replies:'评论区', followers:'新粉回访', mixed:'本轮互动'};
+const labels = {ready:'待审阅', review:'待核验', reserved:'待回执', done:'已确认', skipped:'已跳过'};
+const edits = new Map();
+let current = null;
+let matches = [];
+let lastExport = '';
+
+// Treat imported posts, account details and model outputs as plain text.
+function node(tag, text, cls) {
+  const n = document.createElement(tag);
+  n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function setText(id, text) {
+  $(id).textContent = text || '';
+  $(id).hidden = !text;
+}
+function link(label, url, container=$('links')) {
+  if (data.demo !== false || typeof url !== 'string') return;
+  if (!/^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}(?:\/status\/\d+)?|i\/web\/status\/\d+)$/.test(url)) return;
+  const a = node('a', label+' ↗');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  container.append(a);
+}
+function showConversation(row) {
+  const reply = row.mode==='replies';
+  $('thread').replaceChildren();
+  $('conversation').classList.toggle('reply', reply);
+  setText('context',reply ? '' : row.context);
+  setText('replyTo',reply ? '这条留言 · @'+row.author : '');
+  setText('post',row.text);
+  if (!reply) return;
+  function turn(label, author, id, text) {
+    const card = node('div','','turn');
+    const speaker = node('div',label+(author ? ' · @'+author : ''),'speaker');
+    if (author && id) link('查看'+label,'https://x.com/'+author+'/status/'+id,speaker);
+    card.append(speaker,node('p',text || '缺少正文，请核对原楼。','text'));
+    $('thread').append(card);
+  }
+  const direct = row.parent_id && row.parent_id===row.root_id;
+  turn('主帖',row.root_author,row.root_id,row.context || (direct ? row.parent_text : ''));
+  if (row.parent_id && !direct) turn('父楼',row.parent_author,row.parent_id,row.parent_text);
+}
+function showNotes(row) {
+  const rel = row.relationship;
+  const summary = [];
+  if (rel && Number.isInteger(rel.incoming) && Number.isInteger(rel.outgoing)) {
+    summary.push('已记录对方 '+rel.incoming+' 次', '我方 '+rel.outgoing+' 次');
+    if (Number.isInteger(rel.days) && rel.days>=0) {
+      summary.push(rel.days ? '上次来往 '+rel.days+' 天前' : '最近一天有来往');
+    }
+  }
+  $('identity').hidden = row.identity !== 'handle';
+  $('notes').hidden = !row.reason && !row.memory && !summary.length && $('identity').hidden;
+  for (const [id,value] of [['reason',row.reason],['relationship',summary.join(' · ')],['memory',row.memory]]) {
+    setText(id,value);
+    $(id).parentElement.hidden = !value;
+  }
+}
+function showPace(pace) {
+  if (!pace || typeof pace.ready !== 'boolean') return;
+  const interval = Number.isInteger(pace.interval_seconds) ? '同账号至少间隔 '+pace.interval_seconds+' 秒' : '同账号操作';
+  let state = '导出时本地间隔已满足';
+  if (pace.pending) {
+    state = '导出时有回执待核实';
+  } else if (pace.clock_behind) {
+    state = '导出时本机时间早于上次记录，请核对时钟';
+  } else if (!pace.ready) {
+    const wait = pace.retry_after;
+    state = Number.isInteger(wait) && wait>0 ? '导出时还需等 '+wait+' 秒' : '导出时需暂停操作';
+    if (Number.isFinite(Date.parse(pace.next_time))) {
+      const local = new Date(pace.next_time).toLocaleString('zh-CN',{
+        month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+      setText('paceTime','预计最早 '+local+'（本地时间）');
+    }
+  }
+  setText('paceState',interval+' · '+state);
+  $('pace').classList.toggle('waiting',!pace.ready || !!pace.pending || !!pace.clock_behind);
+  $('pace').hidden = false;
+}
+function showCoverage() {
+  const scan = (data.sources ?? []).filter(s=>s.mode==='replies' && s.coverage).pop()?.coverage;
+  const gaps = new Set(scan?.gaps ?? []);
+  const warnings = (data.warnings ?? []).filter(w=>!gaps.has(w));
+  if (!scan && !warnings.length) return;
+  const title = [];
+  const partial = scan && (scan.status!=='visible_checked' || gaps.size || scan.unexpanded>0);
+  if (scan) {
+    title.push('评论区已查 '+(scan.checked?.length ?? 0)+' 个来源');
+    if (partial) title.push(gaps.size ? gaps.size+' 项待补查' : '仍需补查');
+    if (scan.unexpanded>0) title.push(scan.unexpanded+' 处未展开');
+    const checked = scan.checked?.length ? '已查 '+scan.checked.join('、') : '暂无已查来源记录';
+    $('coverage').append(node('p',checked));
+    if (scan.gaps?.length) {
+      const list = node('ul','');
+      for (const gap of scan.gaps) list.append(node('li',gap));
+      $('coverage').append(list);
+    }
+  }
+  if (warnings.length) {
+    title.push((scan ? '另有 ' : '本轮有 ')+warnings.length+' 条提示');
+    $('warningList').hidden = false;
+    for (const w of warnings) $('warningList').append(node('li',w));
+  }
+  for (const part of title) $('warningTitle').append(node('span',part),' ');
+  $('warnings').classList.toggle('checked',!partial && !warnings.length);
+  $('warnings').hidden = false;
+}
+function draft(row) {return edits.get(row.id)?.draft ?? row.draft ?? ''}
+function status(row) {return edits.get(row.id)?.skip ? 'skipped' : row.status}
+function canEdit(row) {return active && row.status === 'ready'}
+function badge(row) {
+  if (status(row)==='skipped') {
+    const decision = edits.get(row.id) ?? row;
+    if (decision.dismiss) return '不再推荐';
+    if (decision.snooze_days) return '暂缓 '+decision.snooze_days+' 天';
+  }
+  return labels[status(row)] || '待核验';
+}
+function avatar(row) {
+  const n = String(row.author);
+  return [n.charAt(0).toUpperCase(), 'avatar a'+(n.charCodeAt(0)%5)];
+}
+function fileContents() {
+  return JSON.stringify({session:data.session,account:data.account,version:data.version,edits:Array.from(edits.values())},null,2);
+}
+function updateCounts() {
+  $('count').textContent = edits.size;
+  const count = data.items.filter(i=>draft(i).trim()).length;
+  const over = data.draft_limit!=null && count>data.draft_limit;
+  $('download').disabled = !edits.size || over;
+  if (data.draft_limit!=null && $('draftCount')) {
+    $('draftCount').textContent = '草稿 '+count+' / '+data.draft_limit;
+    $('draftCount').style.color = over ? '#a12b14' : '';
+    if (over) $('message').textContent = '已超过本轮草稿上限，请清空多余草稿再导出。';
+  }
+  $('copy').disabled = !$('draft').value.trim();
+  for (const option of $('filter').options) {
+    const key = option.value;
+    const total = key ? data.items.filter(row=>status(row)===key).length : data.items.length;
+    option.textContent = (labels[key] || '全部')+' '+total;
+  }
+}
+function updateEdit(row, text, skip=false) {
+  if (!canEdit(row)) return;
+  if (!skip && text === (row.draft ?? '')) edits.delete(row.id);
+  else {
+    const change = {id:row.id,draft:text,skip};
+    if (skip && $('skipScope').value==='snooze') change.snooze_days = 7;
+    if (skip && $('skipScope').value==='dismiss') change.dismiss = true;
+    edits.set(row.id, change);
+  }
+  $('message').textContent = '';
+  $('copyLabel').textContent = '复制草稿';
+  const flag = $('list').querySelector('[aria-current] small');
+  if (flag) showFlag(flag,row);
+  updateCounts();
+}
+function showFlag(flag,row) {
+  const changed = edits.has(row.id) && !edits.get(row.id).skip;
+  flag.textContent = changed ? '已编辑' : badge(row);
+  flag.className = changed ? 'edited' : 'status-'+status(row);
+}
+function showList() {
+  const list = $('list');
+  const mobile = $('mobileList');
+  list.replaceChildren();
+  mobile.replaceChildren();
+  mobile.disabled = !matches.length;
+  if (!matches.length) mobile.add(new Option('暂无结果',''));
+  matches.forEach((row, i)=>{
+    const item = node('button', '', 'entry');
+    const [letter, color] = avatar(row);
+    const info = node('span','','entryText');
+    const top = node('span','','line');
+    const flag = node('small','');
+    showFlag(flag,row);
+    top.append(node('b','@'+row.author),flag);
+    info.append(top, node('span',row.text || row.reason || '暂无内容'));
+    item.append(node('span',letter,color),info);
+    if (row===current) item.setAttribute('aria-current','true');
+    item.addEventListener('click',()=>selectRow(i,true));
+    list.append(item);
+    mobile.add(new Option((i+1)+' · @'+row.author, String(i), false, row===current));
+  });
+}
+function showDetail() {
+  const row = current;
+  $('detail').hidden = !row;
+  $('empty').hidden = !!row;
+  $('empty').textContent = data.items.length ? '没有符合筛选条件的记录，试试查看全部。' : '本轮没有可审阅的内容。';
+  if (!row) return;
+  const position = matches.indexOf(row);
+  const [letter,color] = avatar(row);
+  $('initial').className = color;
+  $('initial').textContent = letter;
+  $('author').textContent = '@'+row.author;
+  $('blue').style.display = row.verified === true ? '' : 'none';
+  $('relation').textContent = row.following===true ? '已关注' : row.following===false ? '未关注' : '关注状态未知';
+  setText('category',row.category);
+  $('state').className = 'pill status-'+status(row);
+  $('state').textContent = badge(row);
+  $('links').replaceChildren();
+  if (row.kind==='comment') link(row.mode==='replies' ? '留言' : '原帖', row.url);
+  if (/^[A-Za-z0-9_]{1,15}$/.test(row.author)) link('主页','https://x.com/'+row.author);
+  if (row.status==='done') link('回执', row.receipt);
+  showConversation(row);
+  showNotes(row);
+  $('composer').hidden = row.kind !== 'comment';
+  $('draft').value = draft(row);
+  $('draft').readOnly = !canEdit(row) || status(row)==='skipped';
+  $('copyLabel').textContent = '复制草稿';
+  $('copy').hidden = row.status!=='ready' || !active || status(row)==='skipped';
+  const pending = edits.get(row.id)?.skip;
+  $('skipGroup').hidden = !canEdit(row);
+  $('skipScope').value = 'round';
+  $('skipScope').hidden = !!pending;
+  $('skipLabel').textContent = pending ? '撤销跳过' : '跳过';
+  const hints = {
+    review:'这条还需核验，暂时只读。',reserved:'先核对实际结果，再处理这条记录。请勿重复操作。',
+    skipped:pending ? '导出并导入后生效。只影响这条记录，不会屏蔽账号。' : '已在清单中跳过。'
+  };
+  setText('note', !active ? '本轮已结束，仅供查看。' : hints[status(row)]);
+  $('prev').disabled = position===0;
+  $('next').disabled = position===matches.length-1;
+  $('position').textContent = (position+1)+' / '+matches.length;
+}
+function selectRow(i, focusList=false) {
+  if (i<0 || i>=matches.length) return;
+  current = matches[i];
+  $('message').textContent = '';
+  for (const [index,button] of [...$('list').children].entries()) {
+    if (index===i) button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+  $('mobileList').selectedIndex = i;
+  const selected = $('list').children[i];
+  if (focusList) selected.focus({preventScroll:true});
+  const list = $('list');
+  const offset = selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (offset<0) list.scrollTop += offset;
+  if (offset+selected.offsetHeight>list.clientHeight) list.scrollTop += offset+selected.offsetHeight-list.clientHeight;
+  showDetail();
+  updateCounts();
+  if (!focusList && $('detail').getBoundingClientRect().top < 0) {
+    $('detail').scrollIntoView({block:'start'});
+  }
+}
+function filterRows(keep=false) {
+  const old = matches.indexOf(current);
+  const offset = $('list').scrollTop;
+  const key = $('filter').value;
+  matches = data.items.filter(row=>!key || status(row)===key);
+  if (!keep || !matches.includes(current)) {
+    current = matches[keep ? Math.min(old,matches.length-1) : 0] || null;
+  }
+  showList();
+  if (keep) $('list').scrollTop = offset;
+  showDetail();
+  updateCounts();
+}
+function init() {
+  $('title').textContent = names[data.mode] || '本地审阅';
+  document.title = 'X Garden · '+$('title').textContent;
+  $('account').textContent = '@'+data.account;
+  $('demo').hidden = data.demo === false;
+  if (data.session==='demo') {
+    $('footerNote').textContent='虚构示例，可试改并导出。要导回草稿，请使用本人轮次生成的页面。';
+  }
+  const refreshDeadline = ()=>{
+    const late = data.status==='expired' || (data.session!=='demo' && Date.parse(data.expires)<=Date.now());
+    setText('sessionState',!active ? '已结束' : late ? '已到期 · 仅存草稿' : '');
+  };
+  refreshDeadline();
+  if (active && data.session!=='demo') setInterval(refreshDeadline,15000);
+  $('session').textContent = '轮次 '+data.session+' · v'+data.version;
+  for (const [key,name] of [['profiles','筛选人数'],['comments','评论'],['follows','关注']]) {
+    const span = node('span',name);
+    span.append(node('b',data.used[key]+' / '+data.limits[key]));
+    $('stats').append(span);
+  }
+  const rules = node('span','','rules');
+  rules.append(node('span','每人最多 '+data.limits.per_person+' 次'));
+  if (data.draft_limit!=null) {
+    const dc = node('span','');
+    dc.id = 'draftCount';
+    rules.append(dc);
+  }
+  rules.append(node('span',data.expires && data.session!=='demo' ?
+    '截止 '+new Date(data.expires).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) :
+    '限时 '+data.limits.minutes+' 分钟'));
+  $('stats').append(rules);
+  showPace(data.pace);
+  showCoverage();
+  for (const key of ['',...Object.keys(labels)]) $('filter').add(new Option('',key));
+  $('filter').addEventListener('change',()=>filterRows());
+  $('mobileList').addEventListener('change',event=>selectRow(+event.target.value));
+  $('prev').addEventListener('click',()=>selectRow(matches.indexOf(current)-1));
+  $('next').addEventListener('click',()=>selectRow(matches.indexOf(current)+1));
+  $('draft').addEventListener('input',e=>{
+    if (!e.target.readOnly) updateEdit(current,e.target.value);
+  });
+  $('skip').addEventListener('click',()=>{
+    updateEdit(current,draft(current),!edits.get(current.id)?.skip);
+    filterRows(true);
+  });
+  $('copy').addEventListener('click',async()=>{
+    const row = current;
+    const text = $('draft').value;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (row===current && text===$('draft').value) $('copyLabel').textContent = '已复制';
+    } catch {
+      if (row!==current) return;
+      $('draft').select();
+      $('copyLabel').textContent = '请手动复制';
+    }
+  });
+  $('download').addEventListener('click',()=>{
+    if (!edits.size || !active) return;
+    const json = fileContents();
+    const url = URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    const a = document.createElement('a');
+    a.download = 'x-garden-'+String(data.session).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,60)+'.json';
+    a.href = url;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    lastExport = json;
+    $('message').textContent = '已请求下载 '+edits.size+' 条修改。'+
+      (data.session==='demo' ? '演示文件只供预览。' : '请把 JSON 文件交给 X Garden 导入。');
+  });
+  window.addEventListener('beforeunload',e=>{
+    if (edits.size && fileContents()!==lastExport) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
+  filterRows();
+}
+init();
+</script>
+</body>
+</html>

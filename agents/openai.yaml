@@ -1,0 +1,4 @@
+interface:
+  display_name: "X Garden"
+  short_description: "查漏回、串门、英文区找同行，按授权逐条互动，用官方后台复盘流量和涨粉"
+  default_prompt: "用 $x-garden 一键打理，先看评论区再去已关注的朋友那儿串门，优先跟进承诺，挑五条、拟两条，先给我审阅，不发布也不关注。"

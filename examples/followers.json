@@ -1,0 +1,8 @@
+{
+  "account":"garden_demo","demo":true,"mode":"followers","as_of":"2026-12-15T08:00:00+08:00","complete":true,
+  "items":[
+    {"id":"201","user_id":"201","author":"paper_owl","text":"喜欢开源和阅读。","follower":true,"following":true},
+    {"id":"212","user_id":"212","author":"quiet_seed","text":"开源硬件开发者，记录种植实验。","follower":true,"following":false},
+    {"id":"213","user_id":"213","author":"tiny_bay","text":"独立写作。","follower":true,"following":null}
+  ]
+}

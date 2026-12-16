@@ -1,0 +1,14 @@
+{
+  "limits": {"comments": 5, "follows": 2, "likes": 0, "profiles": 20, "per_person": 1, "minutes": 30},
+  "topics": ["AI", "开源", "开发", "写作"],
+  "quiet_days": 7,
+  "auto_memory": true,
+  "prefer_verified": false,
+  "exclude": [],
+  "persona": {
+    "voice": "自然、简短。先接住对方的具体细节，认真问题先回答。",
+    "emoji": "跟随语境，避免连续重复，可以不用。",
+    "language": "跟随原文",
+    "avoid": ["套话", "虚构亲历", "要求互粉"]
+  }
+}

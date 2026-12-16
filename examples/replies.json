@@ -1,0 +1,12 @@
+{
+  "account":"garden_demo","demo":true,"mode":"replies","as_of":"2026-12-15T08:00:00+08:00",
+  "items":[
+    {"id":"3011","user_id":"203","author":"code_bun","following":true,"root_author":"garden_demo","root_id":"3010","parent_id":"3010","replied":false,
+      "text":"@garden_demo 文件名里有空格的时候会报错吗？","context":"主帖介绍自制的笔记整理工具。","created_at":"2026-12-14T10:00:00Z"},
+    {"id":"3012","user_id":"204","author":"novel_lane","root_author":"garden_demo","root_id":"3010","parent_id":"3010","replied":false,"text":"@garden_demo 谢谢！"},
+    {"id":"3013","user_id":"201","author":"paper_owl","root_author":"garden_demo","root_id":"3010","parent_id":"3010","replied":true,"text":"支持导出吗？"},
+    {"id":"3014","user_id":"202","author":"dawn_pixel","root_author":"another_garden","root_id":"3000","parent_id":"3000","replied":false,"text":"@garden_demo 来看看。"},
+    {"id":"3015","user_id":"204","author":"novel_lane","root_author":"garden_demo","root_id":"3010","parent_id":"3011",
+      "context":"主帖介绍自制的笔记整理工具。","parent_author":"code_bun","parent_text":"文件名里有空格的时候会报错吗？","replied":null,"text":"Windows 下怎么用？"}
+  ]
+}

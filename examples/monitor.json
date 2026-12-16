@@ -1,0 +1,130 @@
+{
+  "observed_at": "2026-05-12T10:00:00Z",
+  "overview_at": "2026-05-12T10:00:00Z",
+  "account": "garden_demo",
+  "demo": true,
+  "as_of": "2026-05-12T10:00:00Z",
+  "content_csv": "monitor-content.csv",
+  "overview_csv": "monitor-overview.csv",
+  "focus": [
+    "周末交流",
+    "本周交流"
+  ],
+  "original_ids": [
+    "2054079120798646303"
+  ],
+  "receipts": [
+    {
+      "id": "2053052355179446303",
+      "author": "quiet_seed",
+      "mode": "replies",
+      "session": "周末交流",
+      "target": "2053037255685046303"
+    },
+    {
+      "id": "2053777130910646303",
+      "author": "paper_owl",
+      "mode": "visits",
+      "session": "本周交流",
+      "target": "2053746931921846303"
+    },
+    {
+      "id": "2054124419281846303",
+      "author": "paper_owl",
+      "mode": "visits",
+      "session": "本周交流",
+      "target": "2054094220293046303"
+    }
+  ],
+  "peers": [
+    {
+      "author": "paper_owl",
+      "at": "2026-05-11T09:00:00Z",
+      "followers": 914,
+      "posts": 2,
+      "impressions": 1828
+    },
+    {
+      "author": "paper_owl",
+      "at": "2026-05-12T09:00:00Z",
+      "followers": 965,
+      "posts": 2,
+      "impressions": 1930
+    },
+    {
+      "author": "tea_room",
+      "at": "2026-05-11T09:00:00Z",
+      "followers": 1301,
+      "posts": 2,
+      "impressions": 2602
+    },
+    {
+      "author": "tea_room",
+      "at": "2026-05-12T09:00:00Z",
+      "followers": 1290,
+      "posts": 2,
+      "impressions": 2580
+    }
+  ],
+  "watch": [
+    {
+      "id": "2054094220293046303",
+      "author": "paper_owl",
+      "published": "2026-05-12T07:00:00Z",
+      "at": "2026-05-12T09:00:00Z",
+      "views": 580,
+      "following": true
+    },
+    {
+      "id": "2054094220293046303",
+      "author": "paper_owl",
+      "published": "2026-05-12T07:00:00Z",
+      "at": "2026-05-12T10:00:00Z",
+      "views": 1980,
+      "following": true
+    },
+    {
+      "id": "2054109319787446303",
+      "author": "tea_room",
+      "published": "2026-05-12T08:00:00Z",
+      "at": "2026-05-12T09:00:00Z",
+      "views": 310,
+      "following": true
+    },
+    {
+      "id": "2054109319787446303",
+      "author": "tea_room",
+      "published": "2026-05-12T08:00:00Z",
+      "at": "2026-05-12T10:00:00Z",
+      "views": 390,
+      "following": true
+    }
+  ],
+  "public": [
+    {
+      "id": "2053777130910646303",
+      "at": "2026-05-12T09:00:00Z",
+      "likes": 1,
+      "views": 61,
+      "replies": 1,
+      "response": "2053822429393846303"
+    }
+  ],
+  "visit_attribution": {
+    "2026-05-11": 4
+  },
+  "incoming": [
+    {
+      "id": "2054048921809846303",
+      "author": "paper_owl",
+      "at": "2026-05-12T04:00:00Z"
+    }
+  ],
+  "audience": [
+    {
+      "at": "2026-05-12T10:00:00Z",
+      "followers": 125,
+      "verified": 65
+    }
+  ]
+}
