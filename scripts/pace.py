@@ -14,6 +14,7 @@ CHECK_SECONDS = 15
 # Allow one trip back to Computer Use. The final same-call refresh still has its own 15 s limit.
 HANDOFF_SECONDS = 45
 TURN_SECONDS = 25
+FOCUS_SECONDS = 180  # An abandoned preflight must not strand an account.
 
 
 def setup(db):
@@ -31,6 +32,14 @@ def setup(db):
     db.execute("""CREATE TABLE IF NOT EXISTS next_turns (
         owner TEXT PRIMARY KEY, sid TEXT, target TEXT, base_ts TEXT,
         seconds INTEGER, until_ts TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS browser_focus (
+        owner TEXT PRIMARY KEY, sid TEXT, target TEXT, digest TEXT, until_ts TEXT)""")
+
+
+def current_focus(db, owner, at):
+    row = db.execute("""SELECT sid,target,until_ts FROM browser_focus
+                        WHERE owner=? AND until_ts>?""", (owner, at.isoformat())).fetchone()
+    return dict(session=row[0], target=row[1], until=row[2]) if row else None
 
 
 def status(db, owner, at, *, held=None, requester=None):
@@ -58,6 +67,9 @@ def status(db, owner, at, *, held=None, requester=None):
                   last_at=last.isoformat() if last else None,
                   source=source, retry_after=0, next_time=None, pending=None,
                   clock_behind=bool(last and at < last), latest_required=owner.startswith("live/"))
+    focus = current_focus(db, owner, at)
+    if focus:
+        result["focus"] = focus
     if last:
         earliest = last + timedelta(seconds=interval)
         if at < earliest:
@@ -83,7 +95,9 @@ def status(db, owner, at, *, held=None, requester=None):
                 result.update(next_time=until,
                               retry_after=math.ceil((instant(until) - at).total_seconds()),
                               reason=f"轮次 {sid} 在等候复查，最迟 {until} 重新查账号状态")
-    if not pending and not result["retry_after"]:
+    if focus and not pending and requester != focus["session"]:
+        result["reason"] = "另一项正在浏览原楼，等待收尾后复查"
+    elif not pending and not result["retry_after"]:
         result.update(ready=True, reason="本地间隔已满足，实际操作前仍须核对本人最新发言、授权和额度")
     return result
 
@@ -91,6 +105,7 @@ def status(db, owner, at, *, held=None, requester=None):
 def require_ready(db, owner, at, *, requester=None, target=None):
     gate = status(db, owner, at, requester=requester)
     require(gate["ready"], gate["reason"])
+    require("focus" not in gate or gate["focus"]["target"] == target, "当前浏览的是另一条，请先收尾")
     require("turn" not in gate or gate["turn"]["target"] == target, "请先复查正在轮候的目标")
 
 

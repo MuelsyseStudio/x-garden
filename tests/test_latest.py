@@ -62,6 +62,74 @@ class LatestChecks(unittest.TestCase):
     def retry_check(self, hold, data, target="1001"):
         return self.cli("recheck", self.job[0], target, "--hold", hold, "--latest", "-", data=data)
 
+    def test_one_account_one_page_until_receipt_and_cleanup(self):
+        sid, target, check = self.job
+        other = self.create("1002")
+        db = state.connect(self.home)
+        self.addCleanup(db.close)
+        slot = self.cli("focus", sid, target)
+        self.assertFalse(slot["demo"])
+        self.assertEqual(slot["job"]["id"], target)
+        view = pace.status(db, OWNER, AT)
+        self.assertFalse(view["ready"])
+        self.assertEqual(view["focus"]["session"], sid)
+        self.assertNotIn(slot["focus"], str(view))
+        self.assertEqual(state.get(db, sid)["used"]["comments"], 0)
+        for pair in (other[:2], (sid, target)):
+            with self.assertRaises(GardenError):
+                state.focus(db, *pair)
+        for wrong in (None, "invalid"):
+            with self.assertRaises(GardenError):
+                state.reserve(db, *self.job, latest=snapshot(), focus_key=wrong)
+        with self.assertRaises(GardenError):
+            state.reserve(db, *other, latest=snapshot())
+        reserved = self.cli("reserve", sid, target, "--confirm", check, "--focus", slot["focus"],
+                            "--latest", "-", data=snapshot())
+        self.assertEqual(reserved["gate"]["url"], slot["job"]["url"])
+        with self.assertRaises(GardenError):
+            state.focus(db, sid, target, slot["focus"])
+        self.clock.return_value += timedelta(seconds=46)
+        self.assertTrue(self.retry_check(reserved["hold"], snapshot())["gate"]["ready_to_send"])
+        self.clock.return_value += timedelta(seconds=180)
+        self.assertIsNotNone(pace.status(db, OWNER, state.now())["pending"])
+        with self.assertRaises(GardenError):
+            state.focus(db, *other[:2])
+        item = self.cli("record", sid, target, "--not-sent", "未点击，已核实")["navigation"]
+        self.assertEqual(item["status"], "skipped")
+        self.assertEqual(item["receipt"], "")
+        with self.assertRaises(GardenError):
+            state.focus(db, *other[:2])
+        self.cli("focus", sid, target, "--release", slot["focus"])
+        self.assertTrue(state.focus(db, *other[:2])["focus"])
+
+    def test_expired_focus_cannot_take_over_or_release_next_tab(self):
+        sid, target, _ = self.job
+        old = state.focus(self.db, sid, target)
+        self.clock.return_value += timedelta(seconds=pace.FOCUS_SECONDS)
+        with self.assertRaisesRegex(GardenError, "页面凭据"):
+            state.reserve(self.db, *self.job, latest=snapshot())
+        with self.assertRaises(GardenError):
+            state.reserve(self.db, *self.job, latest=snapshot(), focus_key=old["focus"])
+        new = state.focus(self.db, sid, target)
+        with self.assertRaises(GardenError):
+            state.focus(self.db, sid, target, old["focus"])
+        self.assertTrue(state.focus(self.db, sid, target, new["focus"])["released"])
+        with self.assertRaisesRegex(GardenError, "页面凭据"):
+            state.reserve(self.db, *self.job, latest=snapshot())
+
+    def test_purge_cannot_clear_active_focus_or_disable_managed_visits(self):
+        sid, target, _ = self.job
+        slot = state.focus(self.db, sid, target)
+        with self.assertRaisesRegex(GardenError, "工作页"):
+            self.cli("purge", sid, "--yes")
+        state.focus(self.db, sid, target, slot["focus"])
+        self.assertTrue(self.cli("purge", sid, "--yes")["purged"])
+        next_job = self.create("1002")
+        with self.assertRaisesRegex(GardenError, "页面凭据"):
+            state.reserve(self.db, *next_job, latest=snapshot())
+        self.assertNotIn("focus", pace.status(self.db, OWNER, state.now()))
+        self.assertEqual(state.reserve(self.db, *next_job, latest=snapshot(), browser=False)["used"]["comments"], 1)
+
     def fan_post(self, **changes):
         post = dict(id="3100", user_id="212", author="quiet_seed", text="给温室做了个天气显示屏。",
                     original=True, follower=True, following=False, replied=False)

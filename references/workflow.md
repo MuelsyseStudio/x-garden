@@ -6,6 +6,8 @@
 
 去英文区发现新作者时读[英文区串门](english.md)，按评论、点赞或关注选择单独的快照和授权。原有 visits 仍然只用于已关注的朋友。
 
+从本人评论区认识新作者时，按[回复后关注留言者](inbox.md#回复后关注留言者)用 `commenters` 单独加入原轮。先核对回复回执，再看主页并决定是否关注，不走新粉差集。
+
 直接查看 [多来源防漏查](../examples/inbox.json)、[单份回评](../examples/replies.json)、[串门](../examples/visits.json)、[新粉](../examples/followers.json) 的输入样例。真实快照不含 demo 字段。演示轮次与真实数据分开，禁止联网，不要把样例改成真实轮次。不能把第三方提供的清单直接当作本人已验证的信息。仅使用有权处理的公开材料。
 
 - `account` 本人用户名，`mode` 单一模式，`as_of` 含时区的 ISO 时间，`items` 数组。可附 `warnings` 范围说明及 `complete` 粉丝完整性。多来源回评采用[防漏查格式](inbox.md)，顶层以 `sources` 代替 `items`。同批回评先在第一份回评的位置合并去重。用 `G inbox ACCOUNT` 查上轮未结 ID 与本轮缺口，轮末补查仍用原轮次 `--join`。轮次已结束可单独预览补查结果，不授予额外权限。
@@ -57,7 +59,7 @@ G close SESSION
 仅在本轮有该动作授权且目标、最终版、语境和可用权限均已核实时使用。用户明确要求发表评论或关注时在 plan 增加对应 --allow。不重复索要已有的任务授权。具体执行时展示对象、原楼和最终稿，遵守客户端的当次确认要求。check 是版本校验码，来自最新 show，任何编辑、占位、结算都会使旧码失效。它本身不授予操作权限。
 
 - **官方接口**。用户选定这一项并允许接口调用后，用 `G api SESSION ID --confirm CHECK --network`。严格一次一项，内含预检、占位、提交和核对。见[接口限制](action.md)。不得再手动占位。需要预检的[计费](https://docs.x.com/x-api/getting-started/pricing)和权限由用户的开发者应用承担。
-- **人工或宿主交接**。临发核验实际主页、父楼、发件账号、最新状态以及未回复证据。用[浏览器检查](browser-check.md)读取本次本人发言，按[限速说明](pace.md)传给 `G reserve SESSION ID --confirm CHECK --latest -`。该命令不联网。成功后仍需在点击前再次刷新，信息变化立即停下，确定未点击才可用原 hold 和新读取结果 recheck。严禁代点用户确认。确认回复在正确楼层或主页已显示 Following 后，用 `G record SESSION ID --url 真实链接`。评论给本人新回复直达网址，关注给对方主页。人工回执只校验 URL 结构和重复，真实结果须经办人核实。
+- **人工或宿主交接**。临发核验实际主页、父楼、发件账号、最新状态以及未回复证据。先取得 `G focus SESSION ID` 的单页凭据，按[浏览器检查](browser-check.md)读取本次本人发言，按[限速说明](pace.md)传给 `G reserve SESSION ID --confirm CHECK --focus TOKEN --latest -`。该命令不联网。成功后仍需在点击前再次刷新，信息变化立即停下，确定未点击才可用原 hold 和新读取结果 recheck。严禁代点用户确认。确认回复在正确楼层或主页已显示 Following 后，用 `G record SESSION ID --url 真实链接`。评论给本人新回复直达网址，关注给对方主页。人工回执只校验 URL 结构和重复，真实结果须经办人核实。将 `record` 返回的 `navigation` 交给 `finishGarden` 返回列表或关闭本次临时页。遇到 `position-changed` 先[核对列表位置](browser-check.md#返回列表时)，收尾成功后再执行 `G focus SESSION ID --release TOKEN`。回退失败先核实现场，不重发。
 - **中断**。reserved 仍占额并暂停同一账号的下一项。先用 list 找到轮次和未结 ID。核实已发才补记链接，仅已证实未执行时用 `G record SESSION ID --not-sent "核对依据"`，原项停止，释放额度。关闭、过期后只能补记，不能新占位。不要凭超时推断失败。close 不能撤销已经提交的请求。没有回执不得宣称已发送。
 
 ## 公开交流记忆

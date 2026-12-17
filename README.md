@@ -1,10 +1,29 @@
 # 🌱 X Garden
 
-**从认识新朋友，到记得上次聊了什么。** X Garden 是给 X（Twitter）创作者用的 Agent Skill。查漏回、回访新粉、去朋友那里串门，再用官方数据复盘哪些对话值得继续。
+**从读者的问题写到一篇有依据的图文。** X Garden 是给 X（Twitter）创作者用的 Agent Skill。找选题、写主帖、做双栏图解、核稿，接着查漏回、回访新粉、去朋友那里串门，再用官方数据复盘哪些对话值得继续。
 
-[下载 v0.6.1 安装包](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.1/X-Garden-v0.6.1.zip) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
+[已发布安装包](https://github.com/MuelsyseStudio/x-garden/releases/latest) · [一分钟体验](#一分钟体验) · [数据看板](references/monitor.md) · [技能入口](SKILL.md) · [English](README.en.md)
 
-下载并解压，将 `x-garden` 文件夹放进项目的 `.agents/skills/`。在 Codex 里输入 `$x-garden` 即可调用。已有同名目录时先备份。只想看效果，直接在本地打开 `examples/garden-demo.html` 即可，演示无需登录 X。
+把完整的 `x-garden` 目录放在项目的 `.agents/skills/`，保留已有版本。Codex、Antigravity 和启用文件系统技能的 DeepSeek Harness（DSH）可共用这个项目入口。看[不同 AI 的用法和纯对话指令](references/portable.md)。本地打开 `examples/garden-demo.html` 可预览互动页，无需登录 X。
+
+## 0.8.1　写主帖、做图文、核最终稿
+
+> 用 x-garden 把这份材料写成 X 主帖。需要解释原理就做白纸深蓝的双栏图解，给我配文、正图和逐页替代文字。涉及投研先实查三库，最后按整版复核。只交草稿。
+
+[内容制作与交接](references/editorial.md)把公开稿、私人证据和回执分开。[三库工作台](references/research.md)先核行业认知，再核方法和冲突，另查历史台账。技能包不含私人数据库、访问凭据或研究服务。无入口时交待核稿。
+
+[图文手册](references/illustrated.md)内置 x-illustrated-guide 的双栏排版。下面用虚构会议试排，两套配色可在生成的 `reader.html` 里切换。PNG 需本地 Pillow 和指定字体，缺依赖改用 `--theme html` 生成文字读本。每次换新目录。以下命令都不联网、不操作账号。
+
+```shell
+python -B scripts/garden.py doctor
+python -B scripts/garden.py book examples/book.json my-book --theme both
+python -B scripts/garden.py proof my-book --version demo-v01 --save my-book-v01.json
+python -B scripts/garden.py proof my-book --version demo-v01 --check my-book-v01.json
+```
+
+Windows 下排版会继承指定输出目录的权限。`book` 检查简单除法百分比并提示长配文、重复算式和双向箭头。用 `evidence 回执目录 --workspace 工作区ID` 离线区分检索摘要、原卡、日复盘与独立台账。文件清单只核对版本。工作台实查、读图和外发授权均需另外核实。
+
+## 互动与回访
 
 > 用 $x-garden 一键打理。先看我的评论区，再去已关注的朋友那儿串串门。优先跟进我答应过的事。最多看 20 人，挑 5 条，写 2 条草稿，放进同一张审阅页。先别发，也别关注。
 
@@ -12,11 +31,31 @@ X Garden 把原文、上次聊的事、入选理由和回复草稿放在一起�
 
 ![虚构的串门清单与草稿审阅示例](examples/preview.png)
 
-## 0.6.1 发之前，把帖子和回复都看一眼
+## 0.7.2 互粉号回关开关
 
-刚发的主帖有时已经出现在「帖子」页，「回复」页还没显示。现在用浏览器回评、关注或点赞时，X Garden 会在占位前和点击前各刷新这两页。比如上一条回复是两分钟前，主帖是 20 秒前发的，按默认 70 秒间隔，至少还要等 50 秒再查。只要有一页无法核实，就暂停这次操作。
+直接说“开启互粉号回关”“关闭互粉号回关”或“查一下互粉号回关开关”。[开关按账号保存](references/inbox.md#互粉号回关开关)，默认关闭。开启后，检查评论区和回访新粉时，确认对方已经关注你、你还没关注对方，互粉号也可以回关。评论区先回复再关注。关掉后恢复日常筛选，不会取关任何人。
 
-从旧版升级时，请重新加载[双页检查](references/browser-check.md)，把原先的单页参数换成 `{posts: postsTab, replies: repliesTab}`。命令行参数和本地数据库格式保持不变。
+## 0.7.1 回复后关注留言者
+
+> 检查我的评论区。先回复，再看对方主页。优先回关还没回关的读者，也看看其他留言者里有谁值得继续读。
+
+[回复后关注留言者](references/inbox.md#回复后关注留言者)会核对本轮原留言、本人回复回执和对方主页。对方关注了你且你尚未关注，记作回关。其他尚未关注的作者也可以单独判断。已经关注的不重复点。回复与关注共用[账号间隔](references/pace.md#回复后再关注)，默认至少 70 秒，读主页的时间算在内。
+
+## 0.7.0 一次只看一条
+
+从时间线进入原楼，回完先核对链接，登记回执后回到刚才的列表。如果列表刷新，先找回上次读到的位置再继续。如果这一页是本轮为这条回复临时开的，确认后就关闭。不会去关你的其他页签。发现草稿、切换账号或发送结果不确定时，保留现场等核实。
+
+[单页检查](references/browser-check.md)在同一页签依次核对本人帖子和回复，取较晚的时间。占位前、点击前各查一次。回到原楼后重新定位再核稿。配合新版流程的不同任务还会通过 [focus](references/pace.md) 协调同账号的浏览位置。手机和独立客户端不在这个保护范围。升级时重新加载单页辅助函数，已在途的旧动作先查回执。
+
+## 从读者的问题里找下一篇
+
+> 用 $x-garden 看现有评论和官方导出，找出反复被问到、我手头有材料能测的问题。也看看曝光普通但有人收藏或关注的帖子。给我最多三个选题和原楼链接，先别写稿或发布。
+
+[选题研究](references/scout.md)把近期原创与同一作者、相同帖龄的历史表现对照，另列读者提问、异议、功能需求和收藏、关注。样本不足就标明。下面的虚构案例里，三条重名问题来自两位读者，一条笔记导出帖有平时 4.1 倍的浏览。可以用两个同名文件实测是否发生覆盖。
+
+```shell
+python -B scripts/garden.py scout examples/scout.json
+```
 
 ## 0.6.0 回复说人话
 
@@ -62,7 +101,7 @@ python -B scripts/garden.py pace garden_demo --reset --demo
 
 手机上回了一句，或另一个任务刚发完主帖，助手会从本人最新可见发言和本地回执中取更晚的时间。
 
-[Computer Use](references/browser-check.md) 复查时发现新发言会停下，保留原占位。两页最新发言相同只计一次。读取失败、账号不符或检查过期也会停下。[单项 API](references/action.md) 在预检后另读一次本人时间线。两种方式都可能受 X 显示延迟影响，无法拦截其他设备的点击。用旧命令交接时请按[限速说明](references/pace.md)接入 `--latest`。
+[Computer Use](references/browser-check.md) 复查时发现新发言会停下，保留原占位。两个来源的最新发言相同只计一次。读取失败、账号不符或检查过期也会停下。[单项 API](references/action.md) 在预检后另读一次本人时间线。两种方式都可能受 X 显示延迟影响，无法拦截其他设备的点击。用旧命令交接时请按[限速说明](references/pace.md)接入 `--latest`。
 
 ## 其他常用功能
 
@@ -87,7 +126,7 @@ python -B scripts/garden.py history garden_demo --demo
 
 1. 下载后在浏览器打开 [examples/garden-demo.html](examples/garden-demo.html)。试改一条草稿、跳过下一条、切换筛选，再导出修改。演示使用虚构数据，页面不会访问 X。静态演示不保留轮次，导入请用下方自己的轮次。
 2. 解压后将整个 `x-garden` 文件夹放到项目的 `.agents/skills/` 下，确保路径是 `.agents/skills/x-garden/SKILL.md`。已存在同名文件夹时先保留旧版。在 Codex 中选择 `$x-garden`。未显示时重新打开项目。[Codex 技能目录说明](https://learn.chatgpt.com/docs/build-skills)
-3. 试说「用 $x-garden 读取技能里的 examples/visits.json。只挑有明确问题的两位朋友，各拟一句具体建议，生成审阅页，不联网」。脚本需要 Python 3.10 或更新版，仅用标准库。
+3. 试说「用 x-garden 读取技能里的 examples/visits.json。只挑有明确问题的两位朋友，各拟一句具体建议，生成审阅页，不联网」。互动脚本需要 Python 3.10 或更新版，仅用标准库。
 
 ## 常用说法
 
@@ -135,4 +174,4 @@ python -B scripts/metrics.py examples/metrics.json
 
 可选的浏览器离线测试使用本机已安装的 Node.js、Playwright、Chromium 和 Python。必要时将 `CHROME` 指向本机 Chromium 可执行文件，再运行 `node tests/test_browser.cjs`。测试使用虚构页面，检查两次刷新和 CLI 交接，不自动下载依赖。
 
-版本 0.6.1 · [MIT License](LICENSE)
+版本 0.8.1 · [MIT License](LICENSE)

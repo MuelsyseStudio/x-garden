@@ -26,7 +26,7 @@ p,small,.label{color:var(--dim);font-size:13px}p{line-height:1.75}.note{padding:
 </style>
 </head>
 <body>
-<header><div class="head"><div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><g fill="#c6f3a3"><path d="M16 21Q1 22 3 8Q16 7 16 21M17 16Q14 1 30 3Q29 17 17 16"/><path d="M15 15H18V29H15Z"/></g></svg>X GARDEN <small id="when"></small></div><div class="title"><div><h1 id="title"></h1><div class="sub" id="sub"></div></div><a href="https://x.com/i/account_analytics" target="_blank" rel="noreferrer">X 官方后台 ↗</a></div></div></header>
+<header><div class="head"><div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><g fill="#c6f3a3"><path d="M16 21Q1 22 3 8Q16 7 16 21M17 16Q14 1 30 3Q29 17 17 16"/><path d="M15 15H18V29H15Z"/></g></svg>X GARDEN <small id="when"></small></div><div class="title"><div><h1 id="title"></h1><div class="sub" id="sub"></div></div><a href="https://x.com/i/account_analytics" rel="noreferrer">X 官方后台 ↗</a></div></div></header>
 <main>
 <nav aria-label="报告页面"><button aria-selected="true">互动复盘</button><button>账号日报</button><button>回执追踪</button><button>串门与关系</button><button>同行与预警</button></nav>
 <section id="home"></section><section id="daily" hidden></section>
@@ -42,7 +42,7 @@ const esc=x=>String(x??'—').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>'
 const n=(x,u='')=>x==null?'—':Number(x).toLocaleString('zh-CN',{maximumFractionDigits:2})+u;
 const date=t=>t?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
 const tag=(s,w=false)=>'<span class="badge'+(w?' warm':'')+'">'+esc(s)+'</span>';
-const go=(who,id,t)=>d.demo?esc(t):'<a rel="noreferrer" target="_blank" href="https://x.com/'+encodeURIComponent(who)+(id?'/status/'+encodeURIComponent(id):'')+'">'+esc(t)+'</a>';
+const go=(who,id,t)=>d.demo?esc(t):'<a rel="noreferrer" href="https://x.com/'+encodeURIComponent(who)+(id?'/status/'+encodeURIComponent(id):'')+'">'+esc(t)+'</a>';
 const table=(cols,rows)=>rows.length?'<div class="scroll"><table><thead><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+(x??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">暂无可核对记录</div>';
 const card=(title,desc,body)=>'<article><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p>'+body+'</article>';
 const tiles=rows=>'<div class="tiles">'+rows.map(([title,num,note])=>'<div class="tile"><div class="label">'+esc(title)+'</div><div class="big">'+esc(num)+'</div><small>'+esc(note)+'</small></div>').join('')+'</div>';

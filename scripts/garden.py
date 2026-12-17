@@ -9,10 +9,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import edition
 import inbox
 import journal
 import monitor
 import pace
+import scout
 import state
 import voice
 import x_action
@@ -79,6 +81,7 @@ def api(db, args):
     item = state.verify(r, args.target, args.confirm)
     require(item.get("mode") not in DISCOVERY, "英文区串门仅支持逐项网页核对")
     require(item.get("mode") != "follower_posts", "新粉原帖仅支持 Computer Use 逐条核对")
+    require(item.get("mode") != "commenters", "留言者关注仅支持逐项网页核对")
     require(item.get("identity") != "handle", "只有 @用户名，需先取得已核对的数字用户 ID 才能用 API")
     number(item["user_id"])
     state.available(db, r, item)
@@ -95,7 +98,7 @@ def api(db, args):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="X Garden · 单轮互动助手，默认本地预览")
+    p = argparse.ArgumentParser(description="X Garden · 图文制作、选题复盘和单轮互动，默认本地预览")
     p.add_argument("--home", type=Path,
                    default=Path(os.environ.get("X_GARDEN_HOME") or Path.home() / ".x-garden"))
     sub = p.add_subparsers(dest="op", required=True)
@@ -103,6 +106,8 @@ def parser():
     pace.add_cli(sub)
     inbox.add_cli(sub)
     monitor.add_cli(sub)
+    scout.add_cli(sub)
+    edition.add_cli(sub)
     a = sub.add_parser("plan", help="按顺序把一份或多份快照合成一轮")
     a.add_argument("snapshot", nargs="+", type=Path)
     a.add_argument("--page", type=Path, help="直接保存新审阅页")
@@ -121,6 +126,7 @@ def parser():
     for op, desc in [
         ("show", "查看进度及当前校验码"), ("edit", "写入单条草稿或跳过"),
         ("page", "导出一份独立审阅页"), ("import-edits", "合入审阅页下载的草稿"),
+        ("focus", "单页处理前协调当前账号，回到列表或关闭临时页后释放"),
         ("turn", "在另一轮冷却期间轮候一次复查，不能替代 reserve"),
         ("reserve", "单次人工或工具交接前占位，不联网"), ("api", "经用户选定，一项官方 API 操作"),
         ("recheck", "仅原占位者确认尚未点击时复查最新发言，不重复占位"),
@@ -131,8 +137,12 @@ def parser():
         a.add_argument("session")
         if op in ("page", "import-edits"):
             a.add_argument("file", type=Path)
-        if op in ("edit", "turn", "reserve", "api", "record", "recheck"):
+        if op in ("edit", "turn", "focus", "reserve", "api", "record", "recheck"):
             a.add_argument("target")
+        if op == "focus":
+            a.add_argument("--release", metavar="TOKEN", help="本次 focus 返回的本地页面凭据")
+        if op == "reserve":
+            a.add_argument("--focus", help="当前单页处理凭据，仅交给本地 CLI")
         if op in ("reserve", "recheck"):
             a.add_argument("--latest", required=op == "recheck",
                            help="真实操作必填，本人帖子和回复检查 JSON 文件，- 表示标准输入")
@@ -191,6 +201,8 @@ def run(db, args):
         return pace.run(db, args, read_latest(args.latest))
     if op == "inbox":
         return inbox.run(db, args)
+    if op == "mutual":
+        return state.mutual(db, args.account, args.demo, True if args.on else False if args.off else None)
     if op == "plan":
         cfg = settings(args)
         if args.no_memory:
@@ -204,6 +216,8 @@ def run(db, args):
         snapshots = inbox.combine([load(path) for path in args.snapshot])
         if any(s["mode"] == "follower_posts" for s in snapshots):
             require(args.join and len(snapshots) == 1, "新粉原帖必须单独加入原回访轮次")
+        if any(s["mode"] == "commenters" for s in snapshots):
+            require(args.join and len(snapshots) == 1, "留言者主页须单独加入已回复的原轮次")
         require(not args.include_existing or any(s["mode"] == "followers" for s in snapshots),
                 "--include-existing 仅适用于回访")
         # One atomically shared budget, in the user's chosen order. No partial baseline on failure.
@@ -262,14 +276,29 @@ def run(db, args):
         return state.edit(db, sid, page["edits"], page)
     if op == "turn":
         return state.wait_turn(db, sid, args.target)
+    if op == "focus":
+        return state.focus(db, sid, args.target, args.release)
     if op == "reserve":
-        return state.reserve(db, sid, args.target, args.confirm, latest=read_latest(args.latest))
+        return state.reserve(db, sid, args.target, args.confirm, latest=read_latest(args.latest),
+                             focus_key=args.focus)
     if op == "recheck":
         return state.recheck(db, sid, args.target, args.hold, read_latest(args.latest))
     if op == "api":
         return api(db, args)
     if op == "record":
-        return state.settle(db, sid, args.target, args.url, args.not_sent, excerpt=not args.no_excerpt)
+        result = state.settle(db, sid, args.target, args.url, args.not_sent, excerpt=not args.no_excerpt)
+        item = state.find(result, args.target)
+        if (item["mode"] == "replies" and item["status"] == "done" and item["following"] is not True
+                and result["status"] == "active" and result["used"]["follows"] < result["limits"]["follows"]
+                and state.within_person_limit(result, item) and not any(
+                    i["kind"] == "follow" and i["author"] == item["author"] for i in result["items"])):
+            # A cue for a fresh profile check only. Never queue or grant a follow on receipt.
+            result["commenter_review"] = dict(comment_id=item["id"], author=item["author"],
+                profile="https://x.com/" + item["author"], reply_url=item["receipt"])
+        # Small, transient acknowledgment for the tab owner. No draft or private notes.
+        return {**result, "navigation": dict(account=result["account"], demo=result["demo"],
+                session=sid, id=item["id"], kind=item["kind"], url=item["url"],
+                status=item["status"], receipt=item["receipt"])}
     if op == "close":
         return state.close(db, sid)
     if op == "purge":
@@ -277,6 +306,9 @@ def run(db, args):
             r = state.get(db, sid)
             require(all(i["status"] != "reserved" for i in r["items"]), "先核实未结回执")
             db.execute("DELETE FROM next_turns WHERE sid=?", (sid,))
+            require(not db.execute("SELECT 1 FROM browser_focus WHERE sid=? AND until_ts>?",
+                                   (sid, state.now().isoformat())).fetchone(), "先收尾并释放当前工作页")
+            db.execute("UPDATE browser_focus SET sid=NULL,target=NULL,digest=NULL,until_ts=NULL WHERE sid=?", (sid,))
             db.execute("DELETE FROM rounds WHERE sid=?", (sid,))
         return {"purged": sid}
 
@@ -284,8 +316,12 @@ def run(db, args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.op == "monitor":
-            print(json.dumps(monitor.run(args), ensure_ascii=False, indent=2))
+        if args.op in ("monitor", "scout"):
+            handler = scout if args.op == "scout" else monitor
+            print(json.dumps(handler.run(args), ensure_ascii=False, indent=2))
+            return 0
+        if args.op in edition.COMMANDS:
+            print(json.dumps(edition.COMMANDS[args.op](args), ensure_ascii=False, indent=2))
             return 0
         db = state.connect(args.home)
         try:

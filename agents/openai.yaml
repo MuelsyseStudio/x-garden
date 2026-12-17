@@ -1,4 +1,4 @@
 interface:
   display_name: "X Garden"
-  short_description: "查漏回、回访和串门，按语境写自然的回复，对照近期表达并复盘互动数据"
-  default_prompt: "用 $x-garden 先看评论区再去已关注的朋友那儿串门。优先跟进承诺，最多挑五条、拟两条。回复说人话，聊完的就停，先给我审阅，不发布也不关注。"
+  short_description: "做 X 选题、主帖和双栏图解，按三库框架核稿，查漏回、串门和复盘"
+  default_prompt: "用 $x-garden 把这份材料做成 X 图文。按需查三库，给我配文、配图、逐页替代文字和待核项，先不发。"

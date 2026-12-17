@@ -1,20 +1,40 @@
 # X Garden
 
-A review-first Agent Skill for X creators. Catch missed replies on your own threads, look at newly observed followers, revisit people you follow and remember a promise to follow up. Instructions and the review page are primarily in Simplified Chinese. An agent can draft in the language of the conversation.
+An Agent Skill for X creators. Find topics, write posts, typeset illustrated guides, check research claims, catch missed replies and revisit people you follow. Instructions and review pages are primarily in Simplified Chinese. An agent can draft in the language of the conversation.
 
-[Download v0.6.1](https://github.com/MuelsyseStudio/x-garden/releases/download/v0.6.1/X-Garden-v0.6.1.zip) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
+[Published releases](https://github.com/MuelsyseStudio/x-garden/releases/latest) · [中文说明](README.md) · [Try it](#try-it) · [Analytics](references/monitor.md) · [Skill](SKILL.md)
 
 Extract the ZIP and place the `x-garden` folder in your project's `.agents/skills/` directory. Back up an existing installation first. Open `examples/garden-demo.html` locally to try the review page without signing in to X.
+
+## Editorial workflow in 0.8.1
+
+Open the same project root in Codex, Antigravity or DeepSeek Harness with filesystem skills enabled. Ask for `x-garden` or point the assistant to `.agents/skills/x-garden/SKILL.md`. See [portable instructions](references/portable.md) for text-only assistants. Each host needs its own authorized tools and data access.
+
+The [editorial workflow](references/editorial.md) separates drafts from private evidence. For investment-related content, use the [research workbench](references/research.md) to verify industry evidence, methods, conflicts and the independent review ledger. No private database or credentials are included. Without access, keep the draft unverified.
+
+Run `python -B scripts/garden.py doctor` to check local dependencies. Try `python -B scripts/garden.py book examples/book.json my-book --theme both` for two [Chinese layouts](references/illustrated.md), mobile previews, alt text and an offline reader. PNG output needs Pillow and local fonts. Use `--theme html` for a text-only reader. On Windows, staging inherits permissions from the selected output directory. The renderer checks simple division percentages and flags long captions and repeated formulas. The offline `evidence` command lists gaps in local research receipts. The `proof` command checks file hashes only. None of these commands connects to X.
 
 For an explicitly approved comment before following someone, attach a [single original post](references/pace.md#新粉原帖) to the existing follower review using Computer Use. Both actions reserve the same account slot separately and share the original limits. Ordinary visits still require a followed author.
 
 [English-language discovery](references/english.md) can include authors you do not follow yet. Ask for original work on AI development or US equities research and get links and reasons to read each author. Replies, likes and follows require separate authorization for the current visit. Each action uses the shared account interval and a browser check.
 
-## Check Posts and Replies in 0.6.1
+## Follow-back preference in 0.7.2
 
-A post can appear on Posts before it shows up on Replies. Computer Use now refreshes both tabs before reserving an action and again just before clicking. It takes the later timestamp and stops if either tab cannot be verified. For example, a post from 20 seconds ago leaves at least 50 seconds to wait at the default 70-second interval, even if your last reply was two minutes ago.
+The [account preference](references/inbox.md#互粉号回关开关) defaults to off. Use `python -B scripts/garden.py mutual ACCOUNT --on` to include reciprocal-follow accounts when reviewing commenters and new followers. Verify that the person follows you and you do not already follow them. Use `--off` to restore the usual selection. Neither command changes any relationships on X.
 
-When upgrading, reload the [browser helpers](references/browser-check.md) and pass `{posts: postsTab, replies: repliesTab}` in place of the single tab. CLI options and the database format are unchanged.
+## Following commenters after a reply in 0.7.1
+
+When the user authorizes both actions, [review the commenter’s profile](references/inbox.md#回复后关注留言者) after confirming your own reply on your thread. Check recent work and the current relationship. Distinguish following back a reader from following a new author. Both actions count toward the same account interval, 70 seconds by default. Reading the profile counts toward the wait. No follower import is needed.
+
+## One working tab and topic research in 0.7.0
+
+[Browser checks](references/browser-check.md) visit Posts and Replies in sequence in one tab before reserving and again before clicking. The agent returns to the thread, checks the target and revisits the draft. After a verified receipt, it goes back to the list and checks the reading position or closes only the temporary tab it created. Unsaved work, a changed account or an uncertain result pauses the visit. Updated workflows coordinate through one account slot on the same local ledger. Reload the new helpers when upgrading.
+
+[Topic research](references/scout.md) compares originals at the same age against the author's previous observations. It surfaces questions from distinct readers and keeps saves and attributed follows visible even on lower-reach posts. The example below uses fictional records. No posting, account connection or background schedule is involved.
+
+```shell
+python -B scripts/garden.py scout examples/scout.json
+```
 
 ## More natural replies in 0.6.0
 
@@ -30,7 +50,7 @@ Open the sample locally in a browser. All examples are fictional. To run your ow
 
 > Use the skill’s examples/visits.json offline. Pick two posts from people I follow, draft one specific reply, and give me a local review page. Do not send or follow.
 
-Python 3.10+ with the standard library is sufficient. Your existing agent drafts the text. No local model, background job or account token is required for offline use.
+Python 3.10+ with the standard library is sufficient for interactions and text previews. Your existing agent drafts the text. No local model, background job or account token is required for offline use.
 
 ```shell
 python -B scripts/garden.py plan examples/replies.json examples/visits.json --top 5 --drafts 2 --comments 0 --follows 0 --page review.html
@@ -53,7 +73,7 @@ python -B scripts/garden.py monitor examples/monitor.json --page demo-view.html 
 
 The shared interval defaults to 70 seconds. To change it for one account, use `pace ACCOUNT --seconds 90` with a positive whole number of seconds. Use `pace ACCOUNT --reset` to restore 70 seconds. The setting persists and recalculates the remaining wait from the latest activity. Resolve any pending receipt first. Changing the interval never grants permission to post.
 
-Before each live action, the agent checks the account’s latest visible reply or post, including activity from a phone or another task. [Computer Use](references/browser-check.md) counts the same post only once across the two tabs. A change stops the action. Keep the original reservation and recheck only if you know no click was attempted. The optional [API adapter](references/action.md) makes an additional timeline GET before reserving. Missing or expired evidence blocks the action. X may delay updates, and the skill cannot prevent independent clients from posting.
+Before each live action, the agent checks the account’s latest visible reply or post, including activity from a phone or another task. [Computer Use](references/browser-check.md) counts the same post only once across the two timelines. A change stops the action. Keep the original reservation and recheck only if you know no click was attempted. The optional [API adapter](references/action.md) makes an additional timeline GET before reserving. Missing or expired evidence blocks the action. X may delay updates, and the skill cannot prevent independent clients from posting.
 
 ## Core features
 
@@ -75,4 +95,4 @@ Store personal configuration, snapshots, exports and the local database outside 
 
 The optional [reader](references/reader.md) fetches a limited page using a user OAuth token from the environment. Only use it with permission to incur [API charges](https://docs.x.com/x-api/getting-started/pricing). Mentions and the home timeline are partial views. The [single-action adapter](references/action.md) supports one explicitly chosen target and reviewed action. No browser autoposting, bulk follows or autonomous engagement. Unknown outcomes hold a slot until reconciled. X limits [self-serve replies](https://docs.x.com/x-api/posts/manage-tweets/introduction) to explicit mentions or quotes of your posts. Observe the [automation rules](https://help.x.com/en/rules-and-policies/x-automation) and your host’s confirmation requirements.
 
-The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.6.1 · [MIT](LICENSE).
+The tests use mocked responses. The optional offline browser test runs with `node tests/test_browser.cjs` if Node.js, Playwright, Chromium and Python are already installed. Set `CHROME` to a local Chromium executable if necessary. Live API permissions and behavior may vary. Independent project, unaffiliated with X. Version 0.8.1 · [MIT](LICENSE).

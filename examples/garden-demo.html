@@ -373,8 +373,13 @@ function link(label, url, container=$('links')) {
   if (!/^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}(?:\/status\/\d+)?|i\/web\/status\/\d+)$/.test(url)) return;
   const a = node('a', label+' ↗');
   a.href = url;
-  a.target = '_blank';
   a.rel = 'noopener noreferrer';
+  a.addEventListener('click',event=>{
+    if (edits.size && fileContents()!==lastExport) {
+      event.preventDefault();
+      $('message').textContent='请先导出修改，再在当前页查看原楼或主页。';
+    }
+  });
   container.append(a);
 }
 function showConversation(row) {

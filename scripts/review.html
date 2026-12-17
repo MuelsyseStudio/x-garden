@@ -350,7 +350,7 @@ footer .line {align-items:flex-start; flex-wrap:wrap; gap:6px}
 const $ = id => document.getElementById(id);
 const data = JSON.parse($('snapshot').textContent);
 const active = data.status !== 'closed';
-const names = {visits:'好友串门', replies:'评论区', followers:'新粉回访', mixed:'本轮互动',
+const names = {visits:'好友串门', replies:'评论区', followers:'新粉回访', commenters:'回复后关注', mixed:'本轮互动',
   discover_posts:'英文区评论', discover_likes:'英文区点赞', discover_profiles:'英文区关注'};
 const labels = {ready:'待审阅', review:'待核验', reserved:'待回执', done:'已确认', skipped:'已跳过'};
 const edits = new Map();
@@ -374,8 +374,13 @@ function link(label, url, container=$('links')) {
   if (!/^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}(?:\/status\/\d+)?|i\/web\/status\/\d+)$/.test(url)) return;
   const a = node('a', label+' ↗');
   a.href = url;
-  a.target = '_blank';
   a.rel = 'noopener noreferrer';
+  a.addEventListener('click',event=>{
+    if (edits.size && fileContents()!==lastExport) {
+      event.preventDefault();
+      $('message').textContent='请先导出修改，再在当前页查看原楼或主页。';
+    }
+  });
   container.append(a);
 }
 function showConversation(row) {
@@ -552,13 +557,18 @@ function showDetail() {
   $('initial').textContent = letter;
   $('author').textContent = '@'+row.author;
   $('blue').style.display = row.verified === true ? '' : 'none';
-  $('relation').textContent = row.following===true ? '已关注' : row.following===false ? '未关注' : '关注状态未知';
+  $('relation').textContent = row.kind==='follow' && row.status==='done' ? '已确认关注' :
+    row.following===true ? '已关注' : row.following===false ? '未关注' : '关注状态未知';
   setText('category',row.category);
   $('state').className = 'pill status-'+status(row);
   $('state').textContent = badge(row);
   $('links').replaceChildren();
   if (row.kind==='comment'||row.kind==='like') link(row.mode==='replies' ? '留言' : '原帖', row.url);
   if (row.mode==='discover_profiles') link('近期原创',row.url+'/status/'+row.post_id);
+  if (row.mode==='commenters') {
+    link('对方留言',row.comment_url);
+    link('我的回复',row.reply_url);
+  }
   if (/^[A-Za-z0-9_]{1,15}$/.test(row.author)) link('主页','https://x.com/'+row.author);
   if (row.status==='done') link('回执', row.receipt);
   showConversation(row);
@@ -639,6 +649,9 @@ function init() {
   }
   const rules = node('span','','rules');
   rules.append(node('span','每人最多 '+data.limits.per_person+' 次'));
+  if (typeof data.mutual_followback==='boolean' && data.sources?.some(s=>['replies','followers','commenters'].includes(s.mode))) {
+    rules.append(node('span',data.mutual_followback ? '互粉号回关已开启' : '互粉号回关已关闭'));
+  }
   if (data.draft_limit!=null) {
     const dc = node('span','');
     dc.id = 'draftCount';

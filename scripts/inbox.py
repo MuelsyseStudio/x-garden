@@ -7,8 +7,9 @@ import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
-from curate import (DISCOVERY, SPAM, eligible_discovery, eligible_follower_post, handle, instant,
-                    is_closing, is_risky, normalize, number, require, review_checks, string)
+from curate import (ADS, DISCOVERY, PROFILES, can_follow_back, eligible_commenter, eligible_discovery,
+                    eligible_follower_post, handle, instant, is_closing, is_risky, mutual_only,
+                    normalize, number, require, review_checks, string)
 
 LABEL = dict(profile="本人主帖和置顶", mentions="提及", recent="最新回复",
              nested="楼中楼", collapsed="折叠区", recheck="轮末补查")
@@ -16,6 +17,8 @@ THREAD = ("recent", "nested", "collapsed")
 
 
 def setup(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS mutual_followbacks (
+        owner TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), revision INTEGER NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS inbox_scans (
         owner TEXT PRIMARY KEY, stamp TEXT, coverage TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS inbox_items (
@@ -26,6 +29,11 @@ def setup(db):
     db.execute("""CREATE TABLE IF NOT EXISTS target_checks (
         owner TEXT, mode TEXT, target TEXT, stamp TEXT, digest TEXT,
         PRIMARY KEY(owner,mode,target))""")
+
+
+def mutual_revision(db, owner):
+    row = db.execute("SELECT revision FROM mutual_followbacks WHERE owner=? AND enabled=1", (owner,)).fetchone()
+    return row[0] if row else 0
 
 
 def _author(name):
@@ -95,26 +103,44 @@ def _digest(row):
     values.append(uid if uid and uid.isdigit() else None)
     if row.get("mode") in DISCOVERY:
         values.extend([row["post_id"], row["following"]])
+    if row.get("mode") == "commenters":
+        values.extend([row["following"], row["follower"]])
+    if row.get("mutual_only") and row.get("mode") in ("followers", "commenters"):
+        values.append("mutual_only")
     return hashlib.sha256(json.dumps(values).encode()).hexdigest()
 
 
+def _profile_keys(item):
+    uid = item["user_id"]
+    return {_author(item["author"])} | ({uid} if uid.isdigit() else set())
+
+
 def _targets(item):
-    if item["mode"] in ("followers", "discover_profiles"):
+    if item["mode"] in PROFILES:
         # A newer profile can lack a numeric ID. Guard the old key and the visible name.
-        return {_author(item["author"])} | ({item["id"]} if item["id"].isdigit() else set())
+        return _profile_keys(item)
     return {item["id"]}
+
+
+def _observe_negative_relation(db, owner, item, stamp):
+    if item["following"] is True or item["follower"] is False or item["opt_out"]:
+        for key in _profile_keys(item):
+            _block_target(db, owner, "mutual", key, stamp)
 
 
 def observe_targets(db, owner, stamp, rows):
     """Retain newer contrary evidence even if the new row won't pass selection."""
     stamp = instant(stamp).isoformat()
     for item in rows:
+        _observe_negative_relation(db, owner, item, stamp)
         if item["mode"] in DISCOVERY:
             eligible = eligible_discovery(item)
         elif item["mode"] == "visits":
             eligible = item["following"] is True and not item["replied"]
         elif item["mode"] == "follower_posts":
             eligible = eligible_follower_post(item)
+        elif item["mode"] == "commenters":
+            eligible = eligible_commenter(item)
         else:
             eligible = item["follower"] is True and item["following"] is False
         ok = eligible and not item["opt_out"] and not item["needs_review"]
@@ -129,10 +155,12 @@ def observe_targets(db, owner, stamp, rows):
         # Opposite actions can be checked in different snapshots. A newer explicit
         # negative observation invalidates the other handoff, never authorizes it.
         deny = item["opt_out"] or item["needs_review"] or is_risky(item["text"], item["context"])
-        if item["mode"] in ("followers", "discover_profiles") and (deny or item["following"] is True):
-            other = "followers" if item["mode"] == "discover_profiles" else "discover_profiles"
-            for k in _targets(item):
-                _block_target(db, owner, other, k, stamp)
+        if deny or item["following"] is True:
+            others = PROFILES if item["mode"] in PROFILES else ("commenters",)
+            for mode in others:
+                if mode != item["mode"]:
+                    for key in _profile_keys(item):
+                        _block_target(db, owner, mode, key, stamp)
         if item["mode"] in DISCOVERY:
             post = item["post_id"]
             if deny or item["liked"] is True:
@@ -166,11 +194,15 @@ def _merge(db, owner, target, records, answered, account):
         del item["user_id"]
     item["needs_review"] = conflict or any(r["needs_review"] for r in rows)
     item["opt_out"] = any(r["opt_out"] for r in rows)
+    if any(r.get("mutual_only") for r in rows):
+        item["mutual_only"] = True
+    if any("resolved" in r for r in rows):
+        item["resolved"] = max((r["resolved"] for r in rows if r.get("resolved") is not None), default=None)
     item["replied"] = (True if answered or any(r["replied"] for r in rows)
                        else None if any(r["replied"] is None for r in rows) else False)
     if not own:
         db.execute("""UPDATE inbox_items SET status='conflict'
-                      WHERE owner=? AND target=? AND status IN ('open','review')""", (owner, target))
+                      WHERE owner=? AND target=? AND status IN ('open','review','mutual')""", (owner, target))
         return item
     signature = _digest(item)
     body = re.sub(r"^(?:@[A-Za-z0-9_]{1,15}\s+)+", "", item["text"].strip()).strip()
@@ -192,8 +224,16 @@ def _merge(db, owner, target, records, answered, account):
     elif conflict:
         item["needs_review"] = True
         status = "conflict"
-    elif not body or is_closing(body, "replies", item) or SPAM.search(body):
+    elif not body or is_closing(body, "replies", item) or ADS.search(body):
         status = "ignored"
+    elif mutual_only(item, "replies", body):
+        # Keep requests out of the normal open queue when the account preference is off.
+        relations = {(r["follower"], r["following"]) for ts, _, r in records
+                     if ts == latest and (r["follower"] is not None or r["following"] is not None)}
+        item["follower"], item["following"] = relations.pop() if len(relations) == 1 else (None, None)
+        status = "mutual" if can_follow_back(item) and not ADS.search(item["context"]) else "ignored"
+        if review_checks(item, "replies"):
+            item["needs_review"] = True
     elif review_checks(item, "replies"):
         item["needs_review"] = True
         status = "review"
@@ -318,6 +358,10 @@ def prepare(db, snapshot, prior=None):
                         "按主帖采集的留言须在对应本人主帖内")
             if row["root_author"] == account:
                 roots.add(row["root_id"])
+                _observe_negative_relation(db, owner, row, part["as_of"])
+                if row["opt_out"] or row["following"] is True:
+                    for key in _profile_keys(row):
+                        _block_target(db, owner, "commenters", key, part["as_of"])
             grouped[row["id"]].append((part["as_of"], rechecked, row))
     items = [_merge(db, owner, target, records, target in answered, account)
              for target, records in grouped.items()]
@@ -332,7 +376,22 @@ def prepare(db, snapshot, prior=None):
                 warnings=list(dict.fromkeys(batch["warnings"] + report["gaps"])))
 
 
+def assert_replied_source(db, owner, source):
+    """A later opt-out, edited comment or changed author invalidates the profile handoff."""
+    current = db.execute("SELECT status,digest FROM inbox_items WHERE owner=? AND target=?",
+                         (owner, source["id"])).fetchone()
+    require(current and current[0] in ("open", "answered", "mutual") and current[1] == _digest(source),
+            "后续留言证据有变，重新核对原楼")
+
+
 def assert_current(db, owner, item):
+    if mutual_only(item, item.get("mode", "replies")):
+        require(item.get("mutual_revision") and item["mutual_revision"] == mutual_revision(db, owner),
+                "互粉号回关已关闭或设置有变，请重新核对")
+        require(can_follow_back(item) and not any(db.execute(
+            "SELECT 1 FROM target_checks WHERE owner=? AND mode='mutual' AND target=? AND stamp>=?",
+            (owner, key, item["mutual_checked_at"])).fetchone() for key in _profile_keys(item)),
+            "互粉号关系已变化，请重新确认对方已关注且本人尚未关注")
     require(not db.execute("SELECT 1 FROM inbox_excluded WHERE owner=? AND author_hash=?",
                            (owner, _author(item["author"]))).fetchone(), "已列入排除名单")
     if item.get("mode", "replies") != "replies":
@@ -341,7 +400,7 @@ def assert_current(db, owner, item):
                                 (owner, item["mode"], target)).fetchone()
             require(not latest or latest[0] == _digest(item),
                     "后续快照的关注关系、回复状态或内容有变，请回原楼核对")
-        if item["mode"] in ("followers", "discover_profiles", "discover_likes"):
+        if item["mode"] in PROFILES or item["mode"] == "discover_likes":
             return
         # A later observation from a different comment route needs a fresh review.
         updates = db.execute("""SELECT stamp FROM target_checks WHERE owner=? AND mode<>? AND target=?
@@ -351,11 +410,17 @@ def assert_current(db, owner, item):
                 "同一原帖有更新或冲突的关系记录，请复核")
     row = db.execute("SELECT status,digest FROM inbox_items WHERE owner=? AND target=?",
                      (owner, item["id"])).fetchone()
-    require(not row or row[0] == "open" and row[1] == _digest(item),
+    require(not row or row[0] in ("open", "mutual") and row[1] == _digest(item),
             "后续查到已回、谢绝互动或证据有变，请重新核对原楼")
 
 
 def add_cli(sub):
+    option = sub.add_parser("mutual", help="查看或切换当前账号的互粉号回关偏好，不联网")
+    option.add_argument("account")
+    option.add_argument("--demo", action="store_true")
+    choice = option.add_mutually_exclusive_group()
+    choice.add_argument("--on", action="store_true", help="纳入已关注本人、本人未回关的互粉号")
+    choice.add_argument("--off", action="store_true", help="跳过纯互粉号，保留现有关注关系")
     parser = sub.add_parser("inbox", help="查看上次评论区检查点和待补查 ID")
     parser.add_argument("account")
     parser.add_argument("--demo", action="store_true")
@@ -366,11 +431,12 @@ def run(db, args):
     owner = ("demo/" if args.demo else "live/") + account
     row = db.execute("SELECT stamp,coverage FROM inbox_scans WHERE owner=?", (owner,)).fetchone()
     pending = db.execute("""SELECT i.target AS id, i.root AS root_id, i.stamp AS as_of, i.status
-        FROM inbox_items i WHERE i.owner=? AND i.status IN ('open','review','conflict')
+        FROM inbox_items i WHERE i.owner=? AND (i.status IN ('open','review','conflict')
+                                                OR (i.status='mutual' AND ?))
         AND NOT EXISTS (SELECT 1 FROM inbox_excluded WHERE owner=i.owner AND author_hash=i.author_hash)
         AND NOT EXISTS (SELECT 1 FROM actions WHERE owner=i.owner AND kind='comment' AND target=i.target)
         AND NOT EXISTS (SELECT 1 FROM hidden WHERE owner=i.owner AND kind='comment' AND target=i.target
                         AND (until_ts IS NULL OR until_ts>?))
-        ORDER BY i.stamp,i.target""", (owner, datetime.now(timezone.utc).isoformat()))
+        ORDER BY i.stamp,i.target""", (owner, bool(mutual_revision(db, owner)), datetime.now(timezone.utc).isoformat()))
     return dict(account=account, demo=args.demo, as_of=row[0] if row else None,
                 coverage=json.loads(row[1]) if row else None, pending=[dict(p) for p in pending])

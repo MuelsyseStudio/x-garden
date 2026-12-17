@@ -125,6 +125,7 @@ def recall(db, owner):
         FROM episodes WHERE owner=?) WHERE n<=2 ORDER BY uid,n""", (owner,))
     for row in rows:
         label = {"replies": "回评", "visits": "串门", "followers": "已关注",
+                 "commenters": "回复后关注留言者",
                  "discover_posts": "英文串门", "discover_likes": "已点赞英文帖",
                  "discover_profiles": "已关注英文作者",
                  "follower_posts": "新粉原帖交流"}[row["mode"]]

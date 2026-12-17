@@ -14,7 +14,7 @@ import inbox
 import journal
 import pace
 import voice
-from curate import (DISCOVERY, GardenError, action_key, check_config, handle, instant, is_risky, normalize,
+from curate import (DISCOVERY, GardenError, action_key, action_kind, check_config, handle, instant, is_risky, mutual_only, normalize,
                     number, person_key, require, select, string)
 
 
@@ -68,6 +68,18 @@ def transaction(db):
 
 def scope(r):
     return namespace(r["account"], r["demo"])
+
+
+def mutual(db, account, demo=False, enabled=None):
+    """Keep the preference per owner. A real change invalidates earlier unsubmitted selections."""
+    owner = namespace(account, demo)
+    require(enabled is None or type(enabled) is bool, "开关只能是布尔值")
+    with transaction(db) if enabled is not None else nullcontext():
+        if enabled is not None:
+            db.execute("""INSERT INTO mutual_followbacks VALUES(?,?,1)
+                ON CONFLICT(owner) DO UPDATE SET enabled=excluded.enabled,revision=revision+1
+                WHERE enabled<>excluded.enabled""", (owner, enabled))
+        return dict(account=handle(account), demo=demo, mutual_followback=bool(inbox.mutual_revision(db, owner)))
 
 
 def get(db, sid):
@@ -137,12 +149,14 @@ def begin(db, snapshot, cfg, *, allow=None, existing=False, join=None,
         account, mode, rows = normalize(snapshot)
         demo = snapshot.get("demo", False)
         owner = namespace(account, demo)
-        require(allow is None or allow == DISCOVERY.get(mode, "follow" if mode == "followers" else "comment"),
+        require(allow is None or allow == action_kind(mode),
                 "动作授权与快照不匹配，评论、点赞、关注需分别授权")
         require(not existing or mode == "followers", "--include-existing 仅适用于回访")
         if mode == "follower_posts":
             require(previous and allow == "comment" and len(rows) == 1,
                     "新粉原帖须单条加入原回访轮次并单独授权评论")
+        if mode == "commenters":
+            require(previous and len(rows) == 1, "留言者主页须逐个加入已确认回复的原轮次")
         warnings = [string(x, 1500) for x in snapshot.get("warnings", [])]
         at = now()
         remember = cfg.get("auto_memory", True)
@@ -165,12 +179,26 @@ def begin(db, snapshot, cfg, *, allow=None, existing=False, join=None,
             require(all(instant(snapshot["as_of"]) >= instant(s["as_of"])
                         for s in previous["sources"] if s["mode"] == "followers"),
                     "原帖检查早于粉丝快照，请复核")
+        if mode == "commenters":
+            profile = rows[0]
+            source = commenter_source(db, previous, profile)
+            require(instant(source["confirmed_at"]) <= instant(snapshot["as_of"]) <= at,
+                    "请在确认回复之后重新查看留言者主页并记录实际时间")
+            profile.update(comment_url=source["url"], reply_url=source["receipt"])
+            if source.get("mutual_only") or mutual_only(source, "replies"):
+                profile["mutual_only"] = True
         if mode != "replies":
             inbox.observe_targets(db, owner, snapshot["as_of"], rows)
         history = dict(actions={tuple(a) for a in db.execute(
                            "SELECT kind,target FROM actions WHERE owner=?", (owner,))},
                        hidden=journal.hidden(db, owner), deferred=set(),
+                       mutual_revision=inbox.mutual_revision(db, owner), observed_at=instant(snapshot["as_of"]).isoformat(),
                        relations=journal.relations(db, owner, at, cfg["quiet_days"]))
+        if mode == "commenters" and (
+                any(i["kind"] == "follow" and i["author"] == profile["author"] for i in previous["items"])
+                or db.execute("SELECT 1 FROM actions WHERE owner=? AND kind='follow' AND receipt=?",
+                              (owner, profile["url"])).fetchone()):
+            history["actions"].add(("follow", profile["id"]))
         baseline = None
         if mode == "followers":
             old = db.execute("SELECT * FROM baselines WHERE owner=?", (owner,)).fetchone()
@@ -334,12 +362,31 @@ def check_follower(db, r, post):
             "已有关注操作，请重新核对关系")
 
 
+def commenter_source(db, r, profile):
+    """A follow can only refer to our confirmed reply to this author on our own thread."""
+    source = find(r, profile["comment_id"])
+    require(source["mode"] == "replies" and source["root_author"] == r["account"]
+            and source["kind"] == "comment" and source["status"] == "done" and source["receipt"]
+            and source["author"] == profile["author"] and source["user_id"] == profile["user_id"]
+            and source["following"] is not True and not source["opt_out"],
+            "须匹配本轮本人主帖下已回复且未关注的同一留言者")
+    owner = scope(r)
+    require(db.execute("""SELECT 1 FROM actions WHERE owner=? AND sid=? AND kind='comment'
+                         AND target=? AND uid=? AND state='done' AND receipt=?""",
+                       (owner, r["session"], source["id"], source["user_id"],
+                        source["receipt"].lower())).fetchone(), "缺少对应的本人回复回执")
+    inbox.assert_replied_source(db, owner, source)
+    return source
+
+
 def with_status(db, r):
     gate = pace.status(db, scope(r), now(), requester=r["session"])
     brief = {k: gate[k] for k in ("ready", "interval_seconds", "retry_after", "next_time",
                                    "clock_behind", "latest_required")}
     if "turn" in gate:
         brief["turn"] = gate["turn"]
+    if "focus" in gate:
+        brief["focus"] = gate["focus"]
     r = {k: v for k, v in r.items() if k != "_handoff"}
     display = []
     for item in r["items"]:
@@ -349,7 +396,8 @@ def with_status(db, r):
             except GardenError as exc:
                 item = dict(item, status="review", reason=str(exc))
         display.append(item)
-    return {**r, "items": display, "pace": {**brief, "pending": bool(gate["pending"])}}
+    return {**r, "items": display, "mutual_followback": bool(inbox.mutual_revision(db, scope(r))),
+            "pace": {**brief, "pending": bool(gate["pending"])}}
 
 
 def preview(r):
@@ -359,7 +407,8 @@ def preview(r):
     copy.pop("exclusions", None)
     for item in copy["items"]:
         if (r.get("pace", {}).get("ready", True) and r["status"] == "active"
-                and r.get("pace", {}).get("turn", {}).get("target", item["id"]) == item["id"]
+                and all(r.get("pace", {}).get(name, {}).get("target", item["id"]) == item["id"]
+                        for name in ("turn", "focus"))
                 and item["status"] == "ready" and item["authorized"]
                 and (item["kind"] in ("follow", "like") or item["draft"]) and within_person_limit(r, item)
                 and r["used"][item["kind"] + "s"] < r["limits"][item["kind"] + "s"]):
@@ -385,6 +434,8 @@ def current_target(db, r, item):
     inbox.assert_current(db, owner, item)
     if item.get("mode") == "follower_posts":
         check_follower(db, r, item)
+    if item.get("mode") == "commenters":
+        commenter_source(db, r, item)
     hidden = db.execute("SELECT until_ts FROM hidden WHERE owner=? AND kind=? AND target=?",
                         (owner, kind, item["id"])).fetchone()
     require(not hidden or (hidden[0] is not None and hidden[0] <= now().isoformat()),
@@ -430,10 +481,37 @@ def available(db, r, item):
     return fp
 
 
-def reserve(db, sid, target, check, *, latest=None, browser=True, expected_interval=None):
+def focus(db, sid, target, release=None):
+    """Serialize managed browser visits before the first page change, without spending quota."""
+    with transaction(db):
+        r = get(db, sid)
+        owner, at = scope(r), now()
+        item = find(r, target)
+        key = (owner, sid, item["id"])
+        if release is not None:
+            require(item["status"] != "reserved", "已有在途操作，先核对回执")
+            digest = hashlib.sha256(release.encode()).hexdigest()
+            # Keep just the owner as a marker that this account uses managed tabs.
+            changed = db.execute("""UPDATE browser_focus SET sid=NULL,target=NULL,digest=NULL,until_ts=NULL
+                WHERE owner=? AND sid=? AND target=? AND digest=?""", (*key, digest)).rowcount
+            require(changed, "当前项或页面凭据不匹配，不能释放其他任务")
+            return dict(released=True)
+        require(not pace.current_focus(db, owner, at), "已有浏览中的单项，先返回列表或关闭临时页")
+        verify(r, target, confirmation(r, item))
+        available(db, r, item)
+        until = min(at + timedelta(seconds=pace.FOCUS_SECONDS), instant(r["expires"]))
+        token = secrets.token_hex(16)
+        db.execute("INSERT OR REPLACE INTO browser_focus VALUES(?,?,?,?,?)",
+                   (*key, hashlib.sha256(token.encode()).hexdigest(), until.isoformat()))
+        return dict(job=dict(session=sid, account=r["account"], id=item["id"], kind=item["kind"],
+                             url=item["url"]), demo=r["demo"], until=until.isoformat(), focus=token)
+
+
+def reserve(db, sid, target, check, *, latest=None, browser=True, expected_interval=None, focus_key=None):
     initial = get(db, sid)
     checked = verify(initial, target, check)
     require(browser or checked["mode"] not in DISCOVERY, "英文区串门仅支持逐项网页核对")
+    require(browser or checked["mode"] != "commenters", "留言者关注仅支持逐项网页核对")
     observation = None if initial["demo"] else pace.observe(db, scope(initial), latest)
     with transaction(db):
         r = get(db, sid)
@@ -441,6 +519,13 @@ def reserve(db, sid, target, check, *, latest=None, browser=True, expected_inter
         owner, kind = scope(r), item["kind"]
         fp = available(db, r, item)
         at = now()
+        managed = browser and db.execute("SELECT 1 FROM browser_focus WHERE owner=?", (owner,)).fetchone()
+        if focus_key is not None or managed or pace.current_focus(db, owner, at):
+            require(browser and isinstance(focus_key, str) and db.execute(
+                """SELECT 1 FROM browser_focus WHERE owner=? AND sid=? AND target=?
+                   AND digest=? AND until_ts>?""",
+                (owner, sid, item["id"], hashlib.sha256(focus_key.encode()).hexdigest(), at.isoformat())
+                ).fetchone(), "页面凭据不匹配或已到期，先收尾再复核")
         ts = at.isoformat()
         result = {}
         if not r["demo"]:
@@ -451,7 +536,8 @@ def reserve(db, sid, target, check, *, latest=None, browser=True, expected_inter
                 hold = secrets.token_hex(16)
                 r["_handoff"] = dict(digest=hashlib.sha256(hold.encode()).hexdigest(),
                                       target=item["id"], until=gate["valid_until"])
-                result = dict(hold=hold, gate=dict(gate, session=sid, id=item["id"]))
+                result = dict(hold=hold, gate=dict(gate, session=sid, id=item["id"],
+                                                  kind=kind, url=item["url"]))
         db.execute("INSERT INTO actions VALUES(?,?,?,?,?,?,?,?,?)",
                    (owner, kind, item["id"], item["user_id"], sid, "reserved", ts, "", fp))
         item.update(status="reserved", reserved_at=ts)
@@ -486,11 +572,11 @@ def recheck(db, sid, target, hold, latest):
         require(observation[0] > instant(row[0]), "需在占位后重新刷新本人帖子和回复两页")
         current_target(db, r, item)
         at = now()
-        gate = pace.consume(db, owner, observation, at, r["expires"], held=held,
+        gate = pace.consume(db, owner, observation, at, r["expires"], held=held, requester=sid,
                             prior_until=r["_handoff"]["until"])
         r["_handoff"]["until"] = gate["valid_until"]
         save(db, r)
-        return dict(gate=dict(gate, session=sid, id=item["id"]))
+        return dict(gate=dict(gate, session=sid, id=item["id"], kind=item["kind"], url=item["url"]))
 
 
 def settle(db, sid, target, receipt, explanation="", *, excerpt=True):
@@ -524,6 +610,10 @@ def settle(db, sid, target, receipt, explanation="", *, excerpt=True):
             item.update(status="skipped", reason=explanation)
             r["used"][item["kind"] + "s"] -= 1
             db.execute("DELETE FROM actions WHERE owner=? AND sid=? AND target=?", key)
+        # Keep the lane through receipt verification and the final return/close.
+        db.execute("""UPDATE browser_focus SET until_ts=?
+            WHERE owner=? AND sid=? AND target=?""",
+            ((now()+timedelta(seconds=pace.FOCUS_SECONDS)).isoformat(), *key))
         save(db, r)
         if receipt and r.get("auto_memory"):
             journal.refresh(db, scope(r), item["user_id"], save)

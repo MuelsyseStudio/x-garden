@@ -18,6 +18,8 @@
 !/examples/followers.json
 !/examples/metrics.json
 !/examples/monitor.json
+!/examples/scout.json
+!/examples/book.json
 !/examples/monitor-content.csv
 !/examples/monitor-overview.csv
 !/examples/garden-demo.html

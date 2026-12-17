@@ -40,6 +40,16 @@ def person_key(value):
 
 
 DISCOVERY = {"discover_posts": "comment", "discover_likes": "like", "discover_profiles": "follow"}
+PROFILES = ("followers", "discover_profiles", "commenters")
+
+
+def action_kind(mode):
+    return "follow" if mode in PROFILES else DISCOVERY.get(mode, "comment")
+
+
+def eligible_commenter(row):
+    return (row["following"] is False and row["profile_checked"] is True
+            and bool(row["text"].strip() and row["context"].strip()))
 
 
 def action_key(value):
@@ -89,7 +99,29 @@ END = re.compile(r"^(?:哈+|谢+你?|多谢|好的?|收到|ok|thanks?|[👍🙏�
 RESOLVED = re.compile(
     r"(?:(?:谢谢你?|多谢)[\s，,。！!]*(?:搞定了|解决了|已解决|能用了)"
     r"|thanks[\s,.!]+(?:that worked|it works now|fixed it))[\s。.!！~～🙏👍]*", re.I)
-SPAM = re.compile(r"加[微薇]|进群|带单|包赚|稳赚|^互[关粉](?:吗|呀|一下)?[~!！?？ ]*$|^follow (?:me|back)\W*$", re.I)
+ADS = re.compile(r"加[微薇]|进群|入群|带单|包赚|稳赚|开户返佣|荐股群|^follow me\W*$", re.I)
+MUTUAL_REQUEST = re.compile(
+    r"^(?:已(?:经)?(?:关(?:注)?|粉)(?:了)?[，,。 ]*)?(?:求个?|请)?"
+    r"(?:(?:互(?:关(?:注)?|粉|fo)){1,3}(?:号|吗|呀|吧|一下)?|回[关粉](?:一下)?|有(?:关|粉|fo)必回|"
+    r"follow (?:back|for follow)|f4f)[~!！?？。，,🙏🤝 ]*$", re.I)
+MUTUAL_BIO = re.compile(r"(?:^|[\s|，,。])(?:纯|求)?互[关粉]|有(?:关|粉|fo)必回|关注必回|"
+                        r"\bfollow for follow\b|\bf4f\b", re.I)
+SPAM = re.compile(ADS.pattern + "|" + MUTUAL_REQUEST.pattern, re.I)
+
+
+def mutual_only(row, mode, body=None):
+    """A normal message remains answerable even if its author's bio asks for follows."""
+    if mode not in ("replies", "commenters", "followers"):
+        return False
+    if body is None:
+        body = re.sub(r"^(?:@[a-z0-9_]{1,15}\s+)+", "", row["text"].strip(), flags=re.I).strip()
+    if MUTUAL_REQUEST.fullmatch(body):
+        return True
+    return mode != "replies" and bool(row.get("mutual_only") or MUTUAL_BIO.search(body))
+
+
+def can_follow_back(row):
+    return row.get("follower") is True and row.get("following") is False
 
 
 def is_risky(*parts):
@@ -124,7 +156,7 @@ def is_closing(body, mode, row):
 def normalize(snapshot):
     require(isinstance(snapshot, dict), "快照应为 JSON 对象")
     mode = snapshot["mode"]
-    require(mode in ("replies", "visits", "followers", "follower_posts") or mode in DISCOVERY,
+    require(mode in ("replies", "visits", "follower_posts") or mode in PROFILES or mode in DISCOVERY,
             "不支持的互动模式")
     owner = handle(snapshot["account"])
     instant(snapshot["as_of"])
@@ -138,21 +170,23 @@ def normalize(snapshot):
         author = handle(src["author"])
         provisional = src.get("user_id") is None
         uid = "@" + author if provisional else number(src["user_id"])
-        if mode in ("followers", "discover_profiles") and provisional:
-            require(src.get("id") is None, "网页粉丝没有数字用户 ID 时请同时省略 id 和 user_id")
+        if mode in PROFILES and provisional:
+            require(src.get("id") is None, "没有数字用户 ID 时请同时省略 id 和 user_id")
             item_id = uid
         else:
             item_id = number(src["id"])
-        if mode in ("followers", "discover_profiles"):
-            require(item_id == uid, "粉丝候选 ID 必须与用户 ID 相同")
+        if mode in PROFILES:
+            require(item_id == uid, "主页候选 ID 必须与用户 ID 相同")
         text = string(src["text"], 100000)
         item = dict(id=item_id, user_id=uid, author=author, text=text,
                     identity="handle" if provisional else "id",
                     mode=mode, context=string(src.get("context", ""), 100000),
-                    kind=DISCOVERY.get(mode, "follow" if mode == "followers" else "comment"),
-                    url=f"https://x.com/{author}" + ("" if mode in ("followers", "discover_profiles") else f"/status/{item_id}"),
+                    kind=action_kind(mode),
+                    url=f"https://x.com/{author}" + ("" if mode in PROFILES else f"/status/{item_id}"),
                     receipt="", draft="", memory="", status="ready")
         flags = ("verified", "following", "follower", "replied", "needs_review", "opt_out")
+        if mode in ("followers", "commenters", "replies") and "mutual_only" in src:
+            flags += ("mutual_only",)
         if mode in DISCOVERY:
             flags += ("original", "english", "profile_checked", "liked")
             item["post_id"] = number(src["post_id"]) if mode == "discover_profiles" else item_id
@@ -160,6 +194,11 @@ def normalize(snapshot):
                 item["id"] = "like:" + item_id
         if mode == "follower_posts":
             flags += ("original",)
+        if mode == "commenters":
+            flags += ("profile_checked",)
+            item["comment_id"] = number(src["comment_id"])
+        if mode == "replies" and "resolved" in src:
+            flags += ("resolved",)
         for k in flags:
             value = src.get(k)
             require(value is None or type(value) is bool, f"{k} 只能是布尔或 null")
@@ -196,6 +235,8 @@ def classify(body, mode):
                 "discover_profiles": "英文作者关注"}[mode], 0
     if mode == "followers":
         return "新粉回访", 0
+    if mode == "commenters":
+        return "关注留言者", 0
     if re.search(r"纠错|勘误|写错|笔误|有误|不准确|\b(?:typo|correction)\b", body, re.I):
         return "纠错", 5
     if re.search(r"复现|报错|闪退|失败|用不了|反馈|\b(?:bug|crash|error)\b", body, re.I):
@@ -302,6 +343,9 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
         if mode == "follower_posts" and not eligible_follower_post(row):
             skip("请重新确认新粉关系、原创和未回复状态")
             continue
+        if mode == "commenters" and not eligible_commenter(row):
+            skip("已关注或缺少未关注、主页和关注理由的核实记录")
+            continue
         if mode == "followers":
             if row["follower"] is not True or row["following"] is True:
                 skip("不是粉丝或已关注")
@@ -311,9 +355,21 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
                 continue
         content = row["text"].strip()
         body = re.sub(r"^(?:@[A-Za-z0-9_]{1,15}\s+)+", "", content).strip()
-        if SPAM.search(body) or (mode != "followers" and (not body or is_closing(body, mode, row))):
+        mutual = mutual_only(row, mode, body)
+        if (ADS.search(body) or (mutual and ADS.search(row["context"]))
+                or (not mutual and MUTUAL_REQUEST.fullmatch(body))
+                or (mode != "followers" and (not body or is_closing(body, mode, row)))):
             skip("收尾语、空白或广告")
             continue
+        if mutual:
+            if not history.get("mutual_revision"):
+                skip("互粉号回关已关闭")
+                continue
+            if not can_follow_back(row):
+                skip("互粉号须确认对方已关注且本人尚未关注")
+                continue
+            row["mutual_revision"] = history["mutual_revision"]
+            row["mutual_checked_at"] = history["observed_at"]
         if match and not any(word.casefold() in content.casefold() for word in match):
             skip("不含指定词")
             continue
@@ -333,7 +389,12 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
         profiles.add(profile)
         profile_for[author] = profile
         row["category"], score = classify(body, mode)
+        if mode == "commenters" and row["follower"] is True:
+            row["category"] = "回关留言者"
         reasons = []
+        if mutual:
+            row["category"] = "互粉留言" if mode == "replies" else "互粉号回关"
+            reasons.append("对方已关注，操作前再核一次关系")
         if score:
             reasons.append(row["category"])
         note = notes.get(uid, {})
@@ -361,6 +422,7 @@ def select(owner, mode, rows, cfg, notes, history, baseline, include_existing, a
                     "discover_profiles": "已看近期原创，核实未关注",
                     "discover_likes": "只认可这条原帖，核实未点赞",
                     "follower_posts": "回访新粉的原创帖，关注另行核对",
+                    "commenters": "已回复本人楼下的留言，核对主页关系后再决定",
                     "followers": "核对主页与近期原创后再决定"}[mode]
         row["reason"] = " · ".join(checks + (reasons or [fallback]))
         chosen.append((score, row))
